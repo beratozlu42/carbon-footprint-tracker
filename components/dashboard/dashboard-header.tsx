@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 
@@ -67,6 +68,13 @@ export default function DashboardHeader({ user, displayName, avatarUrl }: Props)
                 <p className="truncate text-sm font-semibold text-zinc-900">{displayName ?? "Your account"}</p>
                 <p className="truncate text-xs text-zinc-500">{user.email}</p>
               </div>
+              <Link
+                href="/profile"
+                onClick={() => setIsMenuOpen(false)}
+                className="mt-2 block rounded-lg px-3 py-2 text-sm text-zinc-700 hover:bg-zinc-100"
+              >
+                Profile
+              </Link>
               <button
                 type="button"
                 onClick={signOut}
