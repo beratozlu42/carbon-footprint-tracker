@@ -28,12 +28,12 @@ export default function HeroCopy({ user }: Props) {
         >
           {user ? "Continue to dashboard →" : "Create a free account"}
         </Link>
-        <a
-          href="#features"
+        <Link
+          href="/calculator"
           className="rounded-xl border border-zinc-300 bg-white/70 backdrop-blur px-6 py-3 font-medium text-zinc-800 hover:bg-white transition"
         >
-          See how it works
-        </a>
+          Try the calculator
+        </Link>
       </div>
       {user && (
         <p className="mt-3 text-sm text-emerald-700">
