@@ -1,0 +1,59 @@
+# A string used to distinguish different projects.
+project_id = "carbon-footprint-tracker"
+
+# An array of regions to use when deploying linked branches.
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public", "pgsodium"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 16
+
+[db.pooler]
+enabled = true
+port = 54329
+pool_mode = "transaction"
+default_pool_size = 10
+max_client_conn = 100
+
+[realtime]
+enabled = true
+ip_allowlist = ["127.0.0.1/32"]
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[storage.s3]
+enabled = true
+port = 54331
+protocol = "http"
+endpoint = "storage.s3.localhost:54321"
+
+[analytics]
+enabled = true
+port = 54327
+frontend_port = 54328
+
+[inbucket]
+enabled = true
+port = 54324
+smtp_port = 54325
+pop3_port = 54326
+
+# Controls whether to share the email-based link with logged-in users for OAuth.
+[auth.email]
+double_confirm_changes = true
+enable_confirmations = true
+enable_signup = true
+mailer_autoconfirm = false
+template = {}
+
+[auth.sms]
+enable_otp = false
+template = {}
