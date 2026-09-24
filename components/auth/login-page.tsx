@@ -23,8 +23,7 @@ export default function LoginPageClient() {
     callbackError ? { type: "error", text: "Sign-in link expired or was invalid. Please try again." } : null,
   );
 
-  const origin =
-    typeof window !== "undefined"
+  const origin = typeof window !== "undefined"
       ? window.location.origin
       : process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
