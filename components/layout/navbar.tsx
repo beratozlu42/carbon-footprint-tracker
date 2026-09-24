@@ -20,6 +20,12 @@ export default function Navbar({ user }: Props) {
           </span>
         </Link>
         <nav className="flex items-center gap-2">
+          <Link
+            href="/calculator"
+            className="text-sm px-3 py-1.5 rounded-lg text-zinc-700 hover:bg-zinc-100 transition"
+          >
+            Calculator
+          </Link>
           {user ? (
             <Link
               href="/dashboard"
