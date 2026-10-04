@@ -13,6 +13,10 @@ export type DashboardProps = {
   avatarUrl: string | null;
   yearlyGoalKgCo2e: number | null;
   monthTotalKgCo2e: number;
+  assessmentTotalKgCo2e: number | null;
+  assessmentDate: string | null;
   byCategory: CategoryMap;
+  assessmentByCategory: CategoryMap;
   recentLogs: ActivityRow[];
+  wizardCompleted: boolean;
 };

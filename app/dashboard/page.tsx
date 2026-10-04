@@ -59,6 +59,30 @@ export default async function DashboardPage() {
     logs = [];
   }
 
+  const { data: assessment } = await supabase
+    .from("footprint_assessments")
+    .select("id, total_footprint_kg_co2e, assessment_date")
+    .eq("user_id", user.id)
+    .order("assessment_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const { data: assessmentItems } = assessment
+    ? await supabase
+        .from("assessment_items")
+        .select("category, emissions_kg_co2e")
+        .eq("assessment_id", assessment.id)
+    : { data: [] };
+
+  const assessmentByCategory = new Map<string, number>();
+  for (const item of assessmentItems ?? []) {
+    assessmentByCategory.set(
+      item.category,
+      (assessmentByCategory.get(item.category) ?? 0) + Number(item.emissions_kg_co2e || 0),
+    );
+  }
+
   const byCategory = new Map<string, number>();
   let monthTotal = 0;
   for (const row of logs) {
@@ -79,18 +103,12 @@ export default async function DashboardPage() {
       avatarUrl={profile?.avatar_url ?? null}
       yearlyGoalKgCo2e={profile?.yearly_goal_kg_co2e ?? null}
       monthTotalKgCo2e={Number(monthTotal.toFixed(2))}
+      assessmentTotalKgCo2e={assessment ? Number(assessment.total_footprint_kg_co2e) : null}
+      assessmentDate={assessment?.assessment_date ?? null}
       byCategory={Object.fromEntries(byCategory)}
+      assessmentByCategory={Object.fromEntries(assessmentByCategory)}
       recentLogs={logs.slice(0, 8)}
-    >
-      <div className="flex items-center justify-between text-sm mb-4">
-        <div />
-        <Link
-          href="/"
-          className="text-emerald-600 hover:underline"
-        >
-          ← Back home
-        </Link>
-      </div>
-    </DashboardClient>
+      wizardCompleted={Boolean(assessment)}
+    />
   );
 }

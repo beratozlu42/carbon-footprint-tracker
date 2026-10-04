@@ -20,33 +20,30 @@ export default function CalculatorClient() {
   const resultStyles =
     total <= 100
       ? {
-          panel: "bg-emerald-600 text-white shadow-emerald-600/20",
-          label: "text-emerald-100",
-          unit: "text-emerald-100",
-          border: "border-white/20",
-          description: "text-emerald-50",
-          button: "bg-white text-emerald-800 hover:bg-emerald-50",
-          icon: "🌱",
-        }
+        panel: "bg-emerald-600 text-white shadow-emerald-600/20",
+        label: "text-emerald-100",
+        unit: "text-emerald-100",
+        border: "border-white/20",
+        description: "text-emerald-50",
+        icon: "🌱",
+      }
       : total <= 250
         ? {
-            panel: "border border-zinc-200 bg-white text-zinc-900 shadow-zinc-900/5",
-            label: "text-emerald-700",
-            unit: "text-zinc-500",
-            border: "border-zinc-200",
-            description: "text-zinc-600",
-            button: "bg-emerald-600 text-white hover:bg-emerald-700",
-            icon: "🌿",
-          }
+          panel: "border border-zinc-200 bg-white text-zinc-900 shadow-zinc-900/5",
+          label: "text-emerald-700",
+          unit: "text-zinc-500",
+          border: "border-zinc-200",
+          description: "text-zinc-600",
+          icon: "🌿",
+        }
         : {
-            panel: "bg-red-600 text-white shadow-red-600/20",
-            label: "text-red-100",
-            unit: "text-red-100",
-            border: "border-white/20",
-            description: "text-red-50",
-            button: "bg-white text-red-800 hover:bg-red-50",
-            icon: "🪾",
-          };
+          panel: "bg-red-600 text-white shadow-red-600/20",
+          label: "text-red-100",
+          unit: "text-red-100",
+          border: "border-white/20",
+          description: "text-red-50",
+          icon: "🪾",
+        };
 
   const updateValue = (category: CalculatorCategory, value: string) => {
     const parsedValue = Number(value);
@@ -112,26 +109,39 @@ export default function CalculatorClient() {
           </div>
         </section>
 
-        <aside className={`rounded-2xl p-6 shadow-xl transition-colors duration-300 sm:p-8 lg:sticky lg:top-24 ${resultStyles.panel}`}>
-          <p className={`text-sm font-medium ${resultStyles.label}`}>Estimated weekly footprint</p>
-          <div className="flex justify-between items-baseline gap-2">
-            <p className="mt-4 text-5xl font-bold tracking-tight">{total.toFixed(1)}</p>
-            <p className="text-5xl bg-white rounded-full p-2">{resultStyles.icon}</p>
-          </div>
-          <p className={`mt-1 text-sm ${resultStyles.unit}`}>kg CO₂e</p>
+        <div className="lg:sticky lg:top-24">
+          <aside className={`rounded-2xl p-6 shadow-xl transition-colors duration-300 sm:p-8 ${resultStyles.panel}`}>
+            <p className={`text-sm font-medium ${resultStyles.label}`}>Estimated weekly footprint</p>
+            <div className="flex justify-between items-baseline gap-2">
+              <p className="mt-4 text-5xl font-bold tracking-tight">{total.toFixed(1)}</p>
+              <p className="text-5xl bg-white rounded-full p-2">{resultStyles.icon}</p>
+            </div>
+            <p className={`mt-1 text-sm ${resultStyles.unit}`}>kg CO₂e</p>
 
-          <div className={`mt-8 border-t pt-6 ${resultStyles.border}`}>
-            <p className={`text-sm leading-6 ${resultStyles.description}`}>
-              This is a starting estimate using standard factors. Your saved tracker can use detailed activities and goals for a more personal result.
+            <div className={`mt-8 border-t pt-6 ${resultStyles.border}`}>
+              <p className={`text-sm leading-6 ${resultStyles.description}`}>
+                This is a starting estimate using standard factors. Your saved tracker can use detailed activities and goals for a more personal result.
+              </p>
+            </div>
+          </aside>
+
+          <aside className="mt-8 rounded-2xl border border-zinc-200 bg-white p-6 space-y-2 shadow-sm sm:p-8">
+            <h2 className="text-3xl font-semibold text-gray-600 border-b border-zinc-200 pb-2">Easier calculations when you sign up.</h2>
+            <p className="text-sm text-zinc-500">
+              Sign up for a free account to save your footprint and get more personalized estimates.
             </p>
+            <p className="mt-2 text-sm text-zinc-500">
+              AI helps turn your descriptions into structured data, making tracking <span className="font-semibold text-emerald-500">quick</span> and <span className="font-semibold text-emerald-500">easy</span>. Set goals, track your progress, and work towards reducing your carbon footprint over time.
+            </p>
+
             <Link
               href="/login?next=/dashboard"
-              className={`mt-6 block rounded-lg px-4 py-3 text-center text-sm font-semibold transition ${resultStyles.button}`}
+              className="mt-6 block rounded-lg px-4 py-3 bg-emerald-600 text-white text-center text-sm font-semibold transition hover:bg-emerald-700"
             >
               Save your footprint
             </Link>
-          </div>
-        </aside>
+          </aside>
+        </div>
       </div>
     </div>
   );

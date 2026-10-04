@@ -40,6 +40,7 @@ export async function updateSession(request: NextRequest) {
   const isProtectedPage =
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/profile") ||
+    pathname.startsWith("/calculator/wizard") ||
     pathname.startsWith("/goals") ||
     pathname.startsWith("/activities");
 
