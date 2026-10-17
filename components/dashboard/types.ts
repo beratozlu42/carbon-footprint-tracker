@@ -8,9 +8,7 @@ export type ActivityRow = {
 };
 
 export type DashboardProps = {
-  user: { id: string; email: string };
   displayName: string | null;
-  avatarUrl: string | null;
   yearlyGoalKgCo2e: number | null;
   monthTotalKgCo2e: number;
   assessmentTotalKgCo2e: number | null;
@@ -19,4 +17,6 @@ export type DashboardProps = {
   assessmentByCategory: CategoryMap;
   recentLogs: ActivityRow[];
   wizardCompleted: boolean;
+  hasWeeklyCheckIn: boolean;
+  weeklyCheckInDue: boolean;
 };

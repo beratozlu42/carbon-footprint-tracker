@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import DashboardClient from "@/components/dashboard/dashboard-client";
+import { isWeeklyCheckInDue } from "@/components/dashboard/check-in/weekly-check-in-utils";
 
 export const metadata = {
   title: "Dashboard — Carbon Footprint Tracker",
@@ -19,13 +20,12 @@ export default async function DashboardPage() {
 
   let profile: {
     display_name: string | null;
-    avatar_url: string | null;
     yearly_goal_kg_co2e: number | null;
   } | null = null;
   try {
     const res = await supabase
       .from("profiles")
-      .select("display_name, avatar_url, yearly_goal_kg_co2e")
+      .select("display_name, yearly_goal_kg_co2e")
       .eq("id", user.id)
       .maybeSingle();
     profile = res.data;
@@ -75,6 +75,15 @@ export default async function DashboardPage() {
         .eq("assessment_id", assessment.id)
     : { data: [] };
 
+  const { data: lastWeeklyCheckIn } = await supabase
+    .from("activity_logs")
+    .select("log_date")
+    .eq("user_id", user.id)
+    .like("notes", "Weekly check-in:%")
+    .order("log_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
   const assessmentByCategory = new Map<string, number>();
   for (const item of assessmentItems ?? []) {
     assessmentByCategory.set(
@@ -96,11 +105,9 @@ export default async function DashboardPage() {
 
   return (
     <DashboardClient
-      user={{ id: user.id, email: user.email ?? "" }}
       displayName={
         profile?.display_name ?? user.email?.split("@")[0] ?? "you"
       }
-      avatarUrl={profile?.avatar_url ?? null}
       yearlyGoalKgCo2e={profile?.yearly_goal_kg_co2e ?? null}
       monthTotalKgCo2e={Number(monthTotal.toFixed(2))}
       assessmentTotalKgCo2e={assessment ? Number(assessment.total_footprint_kg_co2e) : null}
@@ -109,6 +116,8 @@ export default async function DashboardPage() {
       assessmentByCategory={Object.fromEntries(assessmentByCategory)}
       recentLogs={logs.slice(0, 8)}
       wizardCompleted={Boolean(assessment)}
+      hasWeeklyCheckIn={Boolean(lastWeeklyCheckIn)}
+      weeklyCheckInDue={isWeeklyCheckInDue(lastWeeklyCheckIn?.log_date ?? assessment?.assessment_date ?? null)}
     />
   );
 }

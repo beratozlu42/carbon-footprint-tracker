@@ -5,7 +5,6 @@ import Link from "next/link";
 import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { calculateEmission } from "@/lib/carbon/calculateEmission";
 import { WIZARD_STEPS } from "./constants";
-import DailyAdjustment from "./daily-adjustment";
 import WizardQuestion from "./wizard-question";
 import WizardResult from "./wizard-result";
 import type { WizardAnswers, WizardCategory, WizardCategoryAnswer, WizardFactor } from "./types";
@@ -127,7 +126,7 @@ export default function WizardClient({ factors, queryError, wizardCompleted }: P
           Build your estimate step by step.
         </h1>
         <p className="mt-5 text-lg leading-8 text-zinc-600">
-          The wizard flow will ask about your habits, calculate an estimate, and prepare daily adjustments.
+          Set your typical habits once. Use a short weekly check-in afterward to record how each week compares.
         </p>
       </div>
 
@@ -158,9 +157,14 @@ export default function WizardClient({ factors, queryError, wizardCompleted }: P
 
       </div>
 
-      <div className="mt-8">
-        {currentStep.id === "result" && <DailyAdjustment />}
-      </div>
+      {currentStep.id === "result" && (
+        <Link
+          href="/dashboard/check-in"
+          className="mt-8 inline-flex rounded-lg bg-emerald-700 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-800"
+        >
+          Start today&apos;s check-in
+        </Link>
+      )}
     </div>
   );
 }

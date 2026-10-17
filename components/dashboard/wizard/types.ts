@@ -49,13 +49,3 @@ export type WizardState = {
   currentStepIndex: number;
   answers: WizardAnswers;
 };
-
-export type DailyAdjustmentDirection = "less" | "same" | "more";
-
-export type DailyAdjustmentEntry = {
-  category: string;
-  direction: DailyAdjustmentDirection;
-  note?: string;
-};
-
-export type DailyAdjustment = DailyAdjustmentEntry;

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Navbar } from "@/components/layout";
 import { WizardClient } from "@/components/dashboard/wizard";
 
 export const metadata: Metadata = {
@@ -43,8 +42,7 @@ export default async function CalculatorWizardPage() {
   }));
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50">
-      <Navbar user={user} />
+    <main className="min-w-0">
       <WizardClient
         factors={factors}
         queryError={error?.message ?? null}

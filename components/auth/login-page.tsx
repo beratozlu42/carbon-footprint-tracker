@@ -16,6 +16,9 @@ export default function LoginPageClient() {
   const supabase = createClient();
   const [mode, setMode] = useState<Mode>("signin");
   const [fullName, setFullName] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [country, setCountry] = useState("");
+  const [city, setCity] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -35,6 +38,7 @@ export default function LoginPageClient() {
     try {
       if (mode === "signup") {
         const trimmedFullName = fullName.trim();
+        const trimmedDisplayName = displayName.trim() || trimmedFullName;
         if (!trimmedFullName) {
           setMessage({ type: "error", text: "Please enter your full name." });
           return;
@@ -44,7 +48,12 @@ export default function LoginPageClient() {
           email,
           password,
           options: {
-            data: { full_name: trimmedFullName },
+            data: {
+              full_name: trimmedFullName,
+              display_name: trimmedDisplayName,
+              country: country.trim() || null,
+              city: city.trim() || null,
+            },
             emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(redirectTo)}`,
           },
         });
@@ -157,19 +166,62 @@ export default function LoginPageClient() {
 
           <form onSubmit={handleEmail} className="space-y-3">
             {!modeIsSignin && (
-              <div>
-                <label className="block text-xs font-medium text-zinc-700 mb-1">
-                  Full name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Your full name"
-                  autoComplete="name"
-                  className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-500/60 focus:border-emerald-500"
-                />
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">
+                    Full name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Your full name"
+                    autoComplete="name"
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/60"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-zinc-700">
+                    Display name <span className="font-normal text-zinc-500">(optional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Name shown in your dashboard"
+                    autoComplete="nickname"
+                    className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/60"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-zinc-700">
+                      Country <span className="font-normal text-zinc-500">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={country}
+                      onChange={(e) => setCountry(e.target.value)}
+                      placeholder="Country"
+                      autoComplete="country-name"
+                      className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/60"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-zinc-700">
+                      City <span className="font-normal text-zinc-500">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="City"
+                      autoComplete="address-level2"
+                      className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/60"
+                    />
+                  </div>
+                </div>
               </div>
             )}
             <div>
