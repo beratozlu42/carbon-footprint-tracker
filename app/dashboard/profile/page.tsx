@@ -1,34 +1,18 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ProfileForm } from "@/components/profile";
-import { createClient } from "@/lib/supabase/server";
+import { getDashboardProfileData } from "@/services/dashboard/profile-service";
 
 export const metadata: Metadata = {
   title: "Profile — Dashboard",
 };
 
 export default async function DashboardProfilePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const profileData = await getDashboardProfileData();
+  if (!profileData) {
     redirect("/login?next=/dashboard/profile");
   }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, display_name, country, city, yearly_goal_kg_co2e, avatar_url")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  const initialFullName =
-    profile?.full_name ??
-    profile?.display_name ??
-    user.user_metadata?.full_name ??
-    user.email?.split("@")[0] ??
-    "";
+  const { profile, user, initialFullName } = profileData;
 
   return (
     <main className="min-w-0 animation-fade-in">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { WizardClient } from "@/components/dashboard/wizard";
+import { getWizardPageData } from "@/services/dashboard/wizard-service";
 
 export const metadata: Metadata = {
   title: "Footprint Wizard — Carbon Footprint Tracker",
@@ -9,44 +9,17 @@ export const metadata: Metadata = {
 };
 
 export default async function CalculatorWizardPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const wizardData = await getWizardPageData();
+  if (!wizardData) {
     redirect("/login?next=/calculator/wizard");
   }
-
-  const { data, error } = await supabase
-    .from("emission_factors")
-    .select("id, category, name, unit, factor_kg_co2e, description, source")
-    .eq("is_custom", false)
-    .order("category", { ascending: true })
-    .order("name", { ascending: true });
-  const { data: assessment } = await supabase
-    .from("footprint_assessments")
-    .select("id")
-    .eq("user_id", user.id)
-    .limit(1)
-    .maybeSingle();
-
-  const factors = (data ?? []).map((factor) => ({
-    id: factor.id,
-    category: factor.category,
-    name: factor.name,
-    unit: factor.unit,
-    factorKgCo2e: Number(factor.factor_kg_co2e),
-    description: factor.description,
-    source: factor.source,
-  }));
 
   return (
     <main className="min-w-0 animation-fade-in">
       <WizardClient
-        factors={factors}
-        queryError={error?.message ?? null}
-        wizardCompleted={Boolean(assessment)}
+        factors={wizardData.factors}
+        queryError={wizardData.queryError}
+        wizardCompleted={wizardData.wizardCompleted}
       />
     </main>
   );

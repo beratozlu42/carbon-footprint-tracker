@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth/auth-provider";
-import { createClient } from "@/lib/supabase/server";
-import { Navbar, Footer } from "@/components/layout";
+import { Footer } from "@/components/layout";
+import { getCurrentSession } from "@/services/auth/auth-service";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,10 +25,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  const session = await getCurrentSession();
 
   return (
     <html

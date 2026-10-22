@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+import { getHomePageUser } from "@/services/home/home-service";
 import {
   HeroBackground,
   HeroCopy,
@@ -9,10 +9,7 @@ import {
 } from "@/components/home";
 
 export default async function Home() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getHomePageUser();
 
   return (
     <>
