@@ -16,7 +16,7 @@ export default async function Home() {
 
   return (
     <>
-      <section className="relative overflow-hidden flex-1">
+      <section className="home-page animation-fade-in relative overflow-hidden flex-1">
         <Navbar user={user}/>
         <HeroBackground />
         <HeroCopy user={user} />

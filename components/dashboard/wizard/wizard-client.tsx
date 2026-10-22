@@ -156,15 +156,6 @@ export default function WizardClient({ factors, queryError, wizardCompleted }: P
         {currentStep.id === "result" && <WizardResult answers={answers} factors={factors} />}
 
       </div>
-
-      {currentStep.id === "result" && (
-        <Link
-          href="/dashboard/check-in"
-          className="mt-8 inline-flex rounded-lg bg-emerald-700 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-800"
-        >
-          Start today&apos;s check-in
-        </Link>
-      )}
     </div>
   );
 }

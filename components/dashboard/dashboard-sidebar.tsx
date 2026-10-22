@@ -37,7 +37,7 @@ export default function DashboardSidebar() {
 
   return (
     <>
-      <aside className="hidden w-60 shrink-0 border-r border-zinc-200 bg-white lg:flex lg:flex-col">
+      <aside className="fixed left-0 top-[4.5rem] z-20 hidden h-[calc(100vh-4.5rem)] w-60 border-r border-zinc-200 bg-white lg:flex lg:flex-col">
         <div className="px-4 py-6">
           <p className="px-3 text-xs font-semibold uppercase tracking-wider text-zinc-400">Workspace</p>
           <nav aria-label="Dashboard" className="mt-4 space-y-1">

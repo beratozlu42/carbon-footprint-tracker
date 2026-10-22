@@ -42,7 +42,7 @@ export default async function CalculatorWizardPage() {
   }));
 
   return (
-    <main className="min-w-0">
+    <main className="min-w-0 animation-fade-in">
       <WizardClient
         factors={factors}
         queryError={error?.message ?? null}

@@ -21,15 +21,15 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     .maybeSingle();
 
   return (
-    <div className="dashboard-enter flex min-h-screen flex-col bg-zinc-50">
+    <div className="animation-fade-in min-h-screen bg-zinc-50 pt-[4.5rem]">
       <DashboardHeader
         user={{ id: user.id, email: user.email ?? "" }}
         displayName={profile?.display_name ?? user.email?.split("@")[0] ?? "you"}
         avatarUrl={profile?.avatar_url ?? null}
       />
-      <div className="mx-auto flex w-full flex-1 flex-col lg:min-h-[calc(100vh-4.5rem)] lg:flex-row">
+      <div className="min-h-[calc(100vh-4.5rem)]">
         <DashboardSidebar />
-        <div className="min-w-0 flex-1">{children}</div>
+        <div className="min-w-0 lg:ml-60">{children}</div>
       </div>
     </div>
   );

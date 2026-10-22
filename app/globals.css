@@ -28,12 +28,12 @@ body {
   }
 }
 
-.dashboard-enter {
+.animation-fade-in {
   animation: fade-in 500ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-enter {
+  .animation-fade-in {
     animation: none;
   }
 }

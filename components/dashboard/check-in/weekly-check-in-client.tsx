@@ -5,44 +5,65 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { categoryLabel } from "@/components/dashboard/constants";
-import type { WeeklyCheckInBaseline, WeeklyCheckInChoice } from "./types";
+import { WIZARD_STEPS } from "../wizard/constants";
+import type { WizardChoice } from "../wizard/types";
+import type { WeeklyCheckInBaseline, WeeklyCheckInFactor, WeeklyCheckInSelection } from "./types";
 
 type Props = {
   baselineItems: WeeklyCheckInBaseline[];
-  existingChoices: Record<string, WeeklyCheckInChoice>;
+  emissionFactors: WeeklyCheckInFactor[];
+  existingSelections: Partial<Record<WeeklyCheckInBaseline["category"], WeeklyCheckInSelection>>;
   hasExistingCheckIn: boolean;
   isPreviousWeekCheckIn: boolean;
   logDate: string;
   loadError: string | null;
 };
 
-const baseOptions: Array<{ value: WeeklyCheckInChoice; label: string; factor: number }> = [
-  { value: "less", label: "Less than usual", factor: 0.5 },
-  { value: "same", label: "Normal", factor: 1 },
-  { value: "more", label: "More than usual", factor: 1.5 },
-];
+const categoryOrder = ["transport", "energy", "food", "travel", "shopping"];
 
-const noActivityCategories = new Set(["transport", "food", "travel", "shopping"]);
+function isCustomSelection(choiceId: string, options: WizardChoice[]): boolean {
+  return choiceId === "custom" || !options.some((option) => option.id === choiceId);
+}
 
 export default function WeeklyCheckInClient({
   baselineItems,
-  existingChoices,
+  emissionFactors,
+  existingSelections,
   hasExistingCheckIn,
   isPreviousWeekCheckIn,
   logDate,
   loadError,
 }: Props) {
   const router = useRouter();
-  const [choices, setChoices] = useState<Record<string, WeeklyCheckInChoice>>(() =>
-    Object.fromEntries(baselineItems.map((item) => [item.category, existingChoices[item.category] ?? "same"])),
-  );
+  const [selections, setSelections] = useState(existingSelections);
+  const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const orderedBaselineItems = [...baselineItems].sort(
+    (first, second) => categoryOrder.indexOf(first.category) - categoryOrder.indexOf(second.category),
+  );
+  const currentItem = orderedBaselineItems[currentStepIndex];
+  const currentSelection = currentItem ? selections[currentItem.category] : undefined;
+  const currentFactors = emissionFactors.filter((factor) => factor.category === currentItem?.category);
+  const currentStepChoices = WIZARD_STEPS.find((step) => step.id === currentItem?.category)?.choices ?? [];
+  const isLastStep = currentStepIndex === orderedBaselineItems.length - 1;
+  const progress = orderedBaselineItems.length
+    ? ((currentStepIndex + 1) / orderedBaselineItems.length) * 100
+    : 0;
+  const currentSelectionIsValid = Boolean(
+    currentItem &&
+    currentSelection?.emissionFactorId &&
+    emissionFactors.some((factor) => factor.id === currentSelection.emissionFactorId && factor.category === currentItem.category) &&
+    currentSelection.amount.trim() !== "" &&
+    Number.isFinite(Number(currentSelection.amount)) &&
+    Number(currentSelection.amount) >= 0,
+  );
 
-  const estimatedTotal = baselineItems.reduce((total, item) => {
-    const choice = choices[item.category] ?? "same";
-    const multiplier = choice === "none" ? 0 : baseOptions.find((option) => option.value === choice)?.factor ?? 1;
-    return total + item.weeklyAmount * multiplier * item.factorKgCo2e;
+  const estimatedTotal = orderedBaselineItems.reduce((total, item) => {
+    const selection = selections[item.category];
+    const factor = emissionFactors.find((option) => option.id === selection?.emissionFactorId);
+    const amount = selection ? Number(selection.amount) : item.weeklyAmount;
+    return total + amount * (factor?.factorKgCo2e ?? item.factorKgCo2e);
   }, 0);
   const resultStyles =
     estimatedTotal <= 100
@@ -74,6 +95,8 @@ export default function WeeklyCheckInClient({
 
   const saveCheckIn = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!validateSelections()) return;
+
     setIsSaving(true);
     setError(null);
 
@@ -81,9 +104,11 @@ export default function WeeklyCheckInClient({
       const supabase = createClient();
       const { error: saveError } = await supabase.rpc("save_weekly_checkin", {
         p_log_date: logDate,
-        p_selections: baselineItems.map((item) => ({
+          p_selections: orderedBaselineItems.map((item) => ({
           category: item.category,
-          choice: choices[item.category] ?? "same",
+            choice_id: selections[item.category]?.choiceId,
+            emission_factor_id: selections[item.category]?.emissionFactorId,
+            amount: Number(selections[item.category]?.amount),
         })),
       });
 
@@ -98,6 +123,84 @@ export default function WeeklyCheckInClient({
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const updateCurrentSelection = (updates: Partial<WeeklyCheckInSelection>) => {
+    if (!currentItem) return;
+
+    setSelections((current) => ({
+      ...current,
+      [currentItem.category]: {
+        choiceId: "custom",
+        emissionFactorId: currentItem.emissionFactorId ?? currentFactors[0]?.id ?? null,
+        amount: String(currentItem.weeklyAmount),
+        ...current[currentItem.category],
+        ...updates,
+      },
+    }));
+    setError(null);
+  };
+
+  const selectChoice = (choice: WizardChoice) => {
+    if (!currentItem) return;
+
+    if (choice.isCustom) {
+      updateCurrentSelection({ choiceId: "custom" });
+      return;
+    }
+
+    const factor = emissionFactors.find(
+      (option) => option.category === currentItem.category && option.name === choice.factorName,
+    );
+    if (!factor) {
+      setError(`The emission factor for “${choice.label}” is unavailable.`);
+      return;
+    }
+
+    setSelections((current) => ({
+      ...current,
+      [currentItem.category]: {
+        choiceId: choice.id,
+        emissionFactorId: factor.id,
+        amount: String(choice.estimatedQuantity),
+      },
+    }));
+    setError(null);
+  };
+
+  const goToNextStep = () => {
+    if (!currentSelectionIsValid) {
+      setError("Choose an option and enter a valid weekly amount to continue.");
+      return;
+    }
+
+    setError(null);
+    setCurrentStepIndex((step) => Math.min(step + 1, orderedBaselineItems.length - 1));
+  };
+
+  const validateSelections = () => {
+    const invalidIndex = orderedBaselineItems.findIndex((item) => {
+      const selection = selections[item.category];
+      return !selection ||
+        !selection.emissionFactorId ||
+        !emissionFactors.some((factor) => factor.id === selection.emissionFactorId && factor.category === item.category) ||
+        selection.amount.trim() === "" ||
+        !Number.isFinite(Number(selection.amount)) ||
+        Number(selection.amount) < 0;
+    });
+
+    if (invalidIndex >= 0) {
+      setCurrentStepIndex(invalidIndex);
+      setError("Choose an option and enter a valid weekly amount before saving.");
+      return false;
+    }
+
+    return true;
+  };
+
+  const goToPreviousStep = () => {
+    setError(null);
+    setCurrentStepIndex((step) => Math.max(step - 1, 0));
   };
 
   if (loadError || baselineItems.length === 0) {
@@ -123,7 +226,7 @@ export default function WeeklyCheckInClient({
             ? isPreviousWeekCheckIn
               ? "Update the responses saved for your previous week."
               : "Update the responses saved for this week."
-            : "Compare this week with your typical week."} Estimates use half your weekly baseline for “Less,” the full baseline for “Normal,” and one-and-a-half times for “More.”
+            : "Choose a category-specific pattern or enter your own weekly amount and emission factor."}
         </p>
       </div>
 
@@ -135,45 +238,101 @@ export default function WeeklyCheckInClient({
 
       <form onSubmit={saveCheckIn} className="mt-8 grid gap-8 lg:grid-cols-[1.3fr_0.7fr] lg:items-start">
         <section className="rounded-2xl border border-zinc-200 bg-white/85 p-6 shadow-sm sm:p-8">
-          <div className="border-b border-zinc-100 pb-5">
-            <h2 className="text-xl font-semibold text-zinc-900">Your weekly check-in</h2>
-            <p className="mt-1 text-sm text-zinc-500">Choose the activity level that best describes each category.</p>
+          <div className="flex items-center justify-between gap-4 border-b border-zinc-100 pb-5">
+            <div>
+              <h2 className="text-xl font-semibold text-zinc-900">
+                {currentItem ? categoryLabel[currentItem.category] ?? currentItem.category : "Weekly check-in"}
+              </h2>
+              <p className="mt-1 text-sm text-zinc-500">
+                {currentItem?.label} · Typical week: {currentItem?.weeklyAmount.toFixed(2)} {currentItem?.unit}
+              </p>
+            </div>
+            <span className="shrink-0 text-sm font-medium tabular-nums text-zinc-500">
+              {currentStepIndex + 1} / {orderedBaselineItems.length}
+            </span>
           </div>
 
-          <div className="mt-6 space-y-5">
-            {baselineItems.map((item) => {
-              const options = noActivityCategories.has(item.category)
-                ? [...baseOptions, { value: "none" as const, label: "None", factor: 0 }]
-                : baseOptions;
-
-              return (
-                <fieldset key={item.category} className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm">
-                  <legend className="px-1 text-base font-semibold text-zinc-900">
-                    {categoryLabel[item.category] ?? item.category}
-                  </legend>
-                  <p className="mt-1 text-sm text-zinc-600">
-                    {item.label} · Typical week: {item.weeklyAmount.toFixed(2)} {item.unit}
-                  </p>
-                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={`${item.category} activity level`}>
-                    {options.map((option) => {
-                      const selected = (choices[item.category] ?? "same") === option.value;
-                      return (
-                        <button
-                          key={option.value}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => setChoices((current) => ({ ...current, [item.category]: option.value }))}
-                          className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-medium transition ${selected ? "border-emerald-700 bg-emerald-700 text-white" : "border-zinc-300 bg-white text-zinc-700 hover:border-emerald-500"}`}
-                        >
-                          {option.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              );
-            })}
+          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-zinc-100" role="progressbar" aria-valuenow={currentStepIndex + 1} aria-valuemin={1} aria-valuemax={orderedBaselineItems.length} aria-label="Weekly check-in progress">
+            <div className="h-full rounded-full bg-emerald-600 transition-[width] duration-300" style={{ width: `${progress}%` }} />
           </div>
+
+          {currentItem && (
+            <>
+              <fieldset className="mt-8">
+                <legend className="text-sm font-medium text-zinc-700">Choose the option that best describes this week.</legend>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2" role="group" aria-label={`${currentItem.category} activity pattern`}>
+                  {currentStepChoices.map((choice) => {
+                    const factor = choice.isCustom
+                      ? null
+                      : emissionFactors.find((option) => option.category === currentItem.category && option.name === choice.factorName);
+                    const isLegacyCustom = choice.isCustom && Boolean(currentSelection) &&
+                      !currentStepChoices.some((option) => option.id === currentSelection?.choiceId);
+                    const selected = currentSelection?.choiceId === choice.id || isLegacyCustom;
+
+                    return (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        aria-pressed={selected}
+                        disabled={!choice.isCustom && !factor}
+                        onClick={() => selectChoice(choice)}
+                        className={`min-h-24 rounded-lg border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 ${selected ? "border-emerald-700 bg-emerald-50 ring-1 ring-emerald-700" : "border-zinc-300 bg-white hover:border-emerald-500"}`}
+                      >
+                        <span className="block text-sm font-semibold text-zinc-900">{choice.label}</span>
+                        <span className="mt-1 block text-xs leading-5 text-zinc-600">{choice.description}</span>
+                        {!choice.isCustom && factor && (
+                          <span className="mt-2 block text-xs font-medium text-emerald-800">
+                            {choice.estimatedQuantity} {factor.unit} · {factor.name}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {currentSelection && (
+                <div className="mt-6 grid gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-2">
+                  {isCustomSelection(currentSelection.choiceId, currentStepChoices) ? (
+                    <label className="block">
+                      <span className="mb-1 block text-sm font-medium text-zinc-700">Emission factor</span>
+                      <select
+                        value={currentSelection.emissionFactorId?.toString() ?? ""}
+                        onChange={(event) => updateCurrentSelection({ emissionFactorId: event.target.value ? Number(event.target.value) : null })}
+                        className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30"
+                      >
+                        <option value="">Choose an emission factor</option>
+                        {currentFactors.map((factor) => (
+                          <option key={factor.id} value={factor.id}>{factor.name} ({factor.unit})</option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <div className="text-sm text-zinc-600">
+                      <span className="block text-xs font-medium uppercase tracking-wide text-zinc-500">Selected factor</span>
+                      <span className="mt-1 block font-medium text-zinc-900">
+                        {emissionFactors.find((factor) => factor.id === currentSelection.emissionFactorId)?.name}
+                      </span>
+                    </div>
+                  )}
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium text-zinc-700">
+                      Weekly amount ({emissionFactors.find((factor) => factor.id === currentSelection.emissionFactorId)?.unit ?? currentItem.unit})
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputMode="decimal"
+                      value={currentSelection.amount}
+                      onChange={(event) => updateCurrentSelection({ amount: event.target.value })}
+                      className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30"
+                    />
+                  </label>
+                </div>
+              )}
+            </>
+          )}
         </section>
 
         <div className="space-y-6 lg:sticky lg:top-24">
@@ -193,14 +352,38 @@ export default function WeeklyCheckInClient({
             </div>
           </aside>
 
-          <aside className="">
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="w-full rounded-lg bg-emerald-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
-            >
-              {isSaving ? "Saving…" : hasExistingCheckIn ? "Update check-in" : "Save this week's check-in"}
-            </button>
+          <aside className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={goToPreviousStep}
+                disabled={currentStepIndex === 0 || isSaving}
+                className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Back
+              </button>
+              {isLastStep ? (
+                <button
+                  type="submit"
+                  disabled={isSaving || !currentSelectionIsValid}
+                  className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {isSaving ? "Saving…" : hasExistingCheckIn ? "Update check-in" : "Save check-in"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={goToNextStep}
+                  disabled={isSaving}
+                  className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
+                >
+                  Next
+                </button>
+              )}
+            </div>
+            <p className="text-xs leading-5 text-zinc-500">
+              Unanswered categories use their baseline estimate until selected.
+            </p>
             {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
           </aside>
         </div>

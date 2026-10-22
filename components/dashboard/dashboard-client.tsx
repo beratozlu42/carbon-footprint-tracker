@@ -7,12 +7,12 @@ export default function DashboardClient(props: DashboardProps & { children?: Rea
   const { displayName, yearlyGoalKgCo2e, monthTotalKgCo2e, assessmentTotalKgCo2e, assessmentDate, byCategory, assessmentByCategory, recentLogs, wizardCompleted, hasWeeklyCheckIn, weeklyCheckInDue } = props;
 
   return (
-    <main className="min-w-0 space-y-10 px-4 py-6 sm:px-6 lg:px-8 lg:py-12">
+    <main className="min-w-0 space-y-10 px-4 py-6 sm:px-6 lg:px-8 lg:py-12 animation-fade-in">
       {wizardCompleted ? (
         <div className="space-y-6 lg:space-y-10">
           {props.children}
           <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">Weekly check-in</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">Overview</p>
             <h1 className="mt-3 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
               Welcome back, {displayName ?? "there"}! {weeklyCheckInDue ? "It’s time for your weekly check-in." : "Here’s a summary of your recent activity."}
             </h1>
@@ -34,9 +34,6 @@ export default function DashboardClient(props: DashboardProps & { children?: Rea
               >
                 {weeklyCheckInDue ? "Edit last check-in" : "Update this week’s check-in"}
               </Link>
-            )}
-            {!weeklyCheckInDue && (
-              <p className="text-sm text-zinc-600">Your weekly check-in is complete.</p>
             )}
           </div>
 
@@ -62,7 +59,7 @@ export default function DashboardClient(props: DashboardProps & { children?: Rea
             Let&apos;s calculate your starting footprint, {displayName}.
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-600">
-            Complete the one-time wizard to set your baseline. After that, your dashboard will track your day-to-day activity.
+            Complete the one-time wizard to set your baseline. After that, your dashboard will track your week-to-week activity.
           </p>
           <Link
             href="/dashboard/wizard"

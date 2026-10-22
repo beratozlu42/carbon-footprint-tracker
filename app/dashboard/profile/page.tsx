@@ -31,7 +31,7 @@ export default async function DashboardProfilePage() {
     "";
 
   return (
-    <main className="min-w-0">
+    <main className="min-w-0 animation-fade-in">
       <ProfileForm
         initialFullName={initialFullName}
         email={user.email ?? ""}
