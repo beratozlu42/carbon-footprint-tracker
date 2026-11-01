@@ -20,6 +20,8 @@ export default async function CalculatorWizardPage() {
         factors={wizardData.factors}
         queryError={wizardData.queryError}
         wizardCompleted={wizardData.wizardCompleted}
+        preferencesCompleted={wizardData.preferencesCompleted}
+        initialPreferences={wizardData.initialPreferences}
       />
     </main>
   );

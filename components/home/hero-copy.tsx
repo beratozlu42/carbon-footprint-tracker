@@ -10,9 +10,6 @@ export default function HeroCopy({ user }: Props) {
   return (
     <div className="mx-auto flex grid-2 gap-10 items-center max-w-6xl px-6 pt-16 pb-24 lg:pt-24 lg:pb-32 text-left">
       <div className="">
-        <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-          🌱 Personal sustainability toolkit
-        </span>
         <h1 className="mt-6 text-4xl md:text-6xl font-bold tracking-tight text-zinc-900 max-w-4xl">
           Measure, understand, and reduce your{" "}
           <span className="bg-gradient-to-r from-emerald-500 to-teal-600 bg-clip-text text-transparent">

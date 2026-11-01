@@ -1,16 +1,22 @@
-import { categoryColor, categoryLabel } from "./constants";
-import EmptyState from "./empty-state";
-import type { CategoryMap } from "./types";
+import { categoryColor, categoryLabel } from "../constants";
+import EmptyState from "../empty-state";
+import type { CategoryMap } from "../types";
+import type { FocusCategory } from "@/lib/user-preferences";
 
 export default function CategoryBreakdown({
   byCategory,
   assessmentByCategory,
+  focusCategories,
 }: {
   byCategory: CategoryMap;
   assessmentByCategory: CategoryMap;
+  focusCategories: FocusCategory[];
 }) {
   const hasActivity = Object.keys(byCategory).length > 0;
-  const categories = hasActivity ? byCategory : assessmentByCategory;
+  const categories = { ...(hasActivity ? byCategory : assessmentByCategory) };
+  for (const category of focusCategories) {
+    categories[category] ??= 0;
+  }
   const isAssessment = !hasActivity && Object.keys(assessmentByCategory).length > 0;
   const totalEmissions = Object.values(categories).reduce((total, value) => total + value, 0);
   const categoryEntries = Object.entries(categories).sort((a, b) => b[1] - a[1]);
@@ -28,11 +34,16 @@ export default function CategoryBreakdown({
             const pct = totalEmissions > 0 ? Math.round((value / totalEmissions) * 100) : 0;
             const color = categoryColor[key] ?? "bg-zinc-400";
             return (
-              <li key={key}>
+              <li key={key} className={focusCategories.some((category) => category === key) ? "rounded-lg bg-emerald-50 p-2" : ""}>
                 <div className="flex items-center justify-between text-sm mb-1">
                   <span className="flex items-center gap-2 text-zinc-700">
                     <span className={`inline-block h-2.5 w-2.5 rounded-full ${color}`} />
                     {categoryLabel[key] ?? key}
+                    {focusCategories.some((category) => category === key) && (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                        Your focus
+                      </span>
+                    )}
                   </span>
                   <span className="text-zinc-600 tabular-nums">{Number(value).toFixed(1)} kg · {pct}%</span>
                 </div>

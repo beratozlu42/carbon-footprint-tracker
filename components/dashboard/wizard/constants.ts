@@ -86,4 +86,29 @@ export const WIZARD_STEPS: WizardStepDefinition[] = [
     title: "Your estimate",
     description: "Review the estimated result.",
   },
+  {
+    id: "cadence",
+    title: "Check-in schedule",
+    description: "How often would you like to record your activities?",
+  },
+  {
+    id: "goal",
+    title: "Your main goal",
+    description: "What would you most like to get from tracking your footprint? This is optional.",
+  },
+  {
+    id: "time",
+    title: "Time commitment",
+    description: "How much time would you like to spend on check-ins? This is optional.",
+  },
+  {
+    id: "focus",
+    title: "Improvement areas",
+    description: "Which areas would you like help improving? Select any that apply; this is optional.",
+  },
+  {
+    id: "recommendations",
+    title: "Recommendations",
+    description: "How would you like to receive recommendations? This is optional.",
+  },
 ];

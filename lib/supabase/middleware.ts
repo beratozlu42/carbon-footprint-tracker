@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isUnauthenticatedAuthError } from "@/lib/auth/auth-errors";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -32,8 +33,17 @@ export async function updateSession(request: NextRequest) {
 
   // Refreshing the auth token and fetching the user
   const {
-    data: { user },
+    data: { user: authenticatedUser },
+    error: authError,
   } = await supabase.auth.getUser();
+  let user = authenticatedUser;
+  if (authError?.code === "user_not_found") {
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
+    if (signOutError) throw signOutError;
+    user = null;
+  } else if (authError && !isUnauthenticatedAuthError(authError)) {
+    throw authError;
+  }
 
   const { pathname } = request.nextUrl;
   const isAuthPage = pathname.startsWith("/login");

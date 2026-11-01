@@ -27,7 +27,10 @@ export default function WizardQuestion({ step, answers, factors, onAnswerChange 
     );
   }
 
-  if (step.id === "result") return null;
+  if (
+    step.id === "result" ||
+    ["cadence", "goal", "time", "focus", "recommendations"].includes(step.id)
+  ) return null;
 
   const category = step.id as WizardCategory;
   const answer = answers[category] ?? { choiceId: null, factorId: null, quantity: 0 };

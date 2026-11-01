@@ -1,7 +1,6 @@
 import { WIZARD_STEPS } from "./constants";
 import { calculateEmission } from "../../../lib/carbon/calculateEmission";
 import type { WizardAnswers, WizardFactor } from "./types";
-import Link from "next/link";
 
 type Props = {
   answers: WizardAnswers;
@@ -40,9 +39,12 @@ export default function WizardResult({ answers, factors }: Props) {
           ))}
         </ul>
       </div>
-      <Link href="/dashboard" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-emerald-200 hover:underline">
-        ← Back to dashboard
-      </Link>
+      <p className="mt-6 text-sm opacity-80">
+        Next, choose how often you want to check in and what support would be useful.
+      </p>
+      <p className="mt-3 text-xs leading-5 opacity-75">
+        This is an estimate based on the displayed factors and assumptions, not a direct measurement. Walking and cycling factors represent direct tailpipe emissions only and do not imply zero lifecycle emissions.
+      </p>
     </section>
   );
 }

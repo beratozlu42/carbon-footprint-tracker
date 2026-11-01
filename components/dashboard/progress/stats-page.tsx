@@ -1,0 +1,403 @@
+import Link from "next/link";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  CalendarDays,
+  ChartNoAxesCombined,
+  Leaf,
+  MoveRight,
+  Sparkles,
+} from "lucide-react";
+import { categoryLabel } from "@/components/dashboard/constants";
+import type { StatsPageData } from "@/services/dashboard/stats-service";
+
+const categoryColors: Record<string, { bar: string; text: string }> = {
+  transport: { bar: "bg-sky-500", text: "text-sky-700" },
+  energy: { bar: "bg-amber-500", text: "text-amber-700" },
+  food: { bar: "bg-emerald-500", text: "text-emerald-700" },
+  travel: { bar: "bg-violet-500", text: "text-violet-700" },
+  shopping: { bar: "bg-rose-500", text: "text-rose-700" },
+};
+
+const formatNumber = (value: number, maximumFractionDigits = 1) =>
+  new Intl.NumberFormat("en", { maximumFractionDigits }).format(value);
+
+function WeeklyTrendChart({ data }: { data: StatsPageData }) {
+  const width = 760;
+  const height = 270;
+  const padding = { top: 20, right: 14, bottom: 38, left: 48 };
+  const chartWidth = width - padding.left - padding.right;
+  const chartHeight = height - padding.top - padding.bottom;
+  const loggedValues = data.weeks.flatMap((week) => week.totalKgCo2e === null ? [] : [week.totalKgCo2e]);
+  const maxValue = Math.max(data.baselineTotalKgCo2e ?? 0, ...loggedValues, 1);
+  const axisMax = Math.ceil(maxValue / 10) * 10 || 10;
+  const x = (index: number) => padding.left + (chartWidth * index) / (data.weeks.length - 1);
+  const y = (value: number) => padding.top + chartHeight - (value / axisMax) * chartHeight;
+  const points = data.weeks.flatMap((week, index) =>
+    week.totalKgCo2e === null ? [] : [{ index, x: x(index), y: y(week.totalKgCo2e), value: week.totalKgCo2e, label: week.label }],
+  );
+  const segments: typeof points[] = [];
+  for (const point of points) {
+    const segment = segments[segments.length - 1];
+    if (!segment || point.index !== segment[segment.length - 1].index + 1) segments.push([]);
+    segments[segments.length - 1].push(point);
+  }
+  const baselineY = data.baselineTotalKgCo2e === null ? null : y(data.baselineTotalKgCo2e);
+
+  return (
+    <div className="mt-7">
+      <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-zinc-500">
+        <span className="inline-flex items-center gap-2">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          Recorded activity and routine estimates
+        </span>
+        {data.baselineTotalKgCo2e !== null && (
+          <span className="inline-flex items-center gap-2">
+            <span className="h-0 w-4 border-t border-dashed border-zinc-400" />
+            Starting estimate
+          </span>
+        )}
+      </div>
+      <div className="overflow-hidden">
+        <svg
+          className="h-auto w-full overflow-visible"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label="Line chart showing recorded and routine estimated emissions by week for the last 12 weeks"
+        >
+          <defs>
+            <linearGradient id="stats-area" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="#34d399" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#34d399" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          {[0, 0.5, 1].map((fraction) => {
+            const value = axisMax * fraction;
+            const lineY = y(value);
+            return (
+              <g key={fraction}>
+                <line x1={padding.left} x2={width - padding.right} y1={lineY} y2={lineY} stroke="#e4e4e7" strokeDasharray="3 5" />
+                <text x={padding.left - 10} y={lineY + 4} textAnchor="end" fill="#a1a1aa" fontSize="11">
+                  {formatNumber(value, 0)}
+                </text>
+              </g>
+            );
+          })}
+          {baselineY !== null && (
+            <line x1={padding.left} x2={width - padding.right} y1={baselineY} y2={baselineY} stroke="#a1a1aa" strokeDasharray="5 5" />
+          )}
+          {segments.map((segment) => {
+            const linePath = segment.map((point, index) =>
+              `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`,
+            ).join(" ");
+            const areaPath = `${linePath} L ${segment[segment.length - 1].x} ${padding.top + chartHeight} L ${segment[0].x} ${padding.top + chartHeight} Z`;
+            return (
+              <g key={segment[0].index}>
+                <path d={areaPath} fill="url(#stats-area)" />
+                <path d={linePath} fill="none" stroke="#059669" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              </g>
+            );
+          })}
+          {data.weeks.map((week, index) => (
+            <g key={week.startDate}>
+              {week.totalKgCo2e !== null ? (
+                <circle cx={x(index)} cy={y(week.totalKgCo2e)} r="4.5" fill="#fff" stroke="#059669" strokeWidth="3">
+                  <title>{`${week.label}: ${formatNumber(week.totalKgCo2e)} kg CO₂e`}</title>
+                </circle>
+              ) : (
+                <circle cx={x(index)} cy={padding.top + chartHeight} r="2.5" fill="#d4d4d8" />
+              )}
+              {index % 2 === 0 && (
+                <text x={x(index)} y={height - 8} textAnchor="middle" fill="#a1a1aa" fontSize="10">
+                  {week.label}
+                </text>
+              )}
+            </g>
+          ))}
+        </svg>
+      </div>
+      <p className="mt-2 text-xs leading-5 text-zinc-400">
+        Partial weeks are not scaled up. Routine estimates use your saved schedule; saved manual activities and routine adjustments are shown separately below. In weeks with new activity records, those records take precedence over older weekly check-ins to avoid counting both estimates.
+      </p>
+    </div>
+  );
+}
+
+function CategoryComparison({ data }: { data: StatsPageData }) {
+  const categories = [...new Set([
+    ...Object.keys(data.baselineByCategory),
+    ...Object.keys(data.latestWeekByCategory),
+  ])];
+  const max = Math.max(
+    ...categories.flatMap((category) => [
+      data.baselineByCategory[category] ?? 0,
+      data.latestWeekByCategory[category] ?? 0,
+    ]),
+    1,
+  );
+
+  if (categories.length === 0) {
+    return (
+      <div className="flex min-h-48 flex-col items-center justify-center rounded-xl bg-zinc-50 px-6 text-center">
+        <Leaf className="text-emerald-600" size={24} strokeWidth={1.7} />
+        <p className="mt-3 text-sm font-medium text-zinc-800">Your categories will show up here</p>
+        <p className="mt-1 max-w-xs text-xs leading-5 text-zinc-500">Complete your footprint assessment and record activities to see where your impact comes from.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex gap-4 text-xs text-zinc-500">
+        <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-sm bg-zinc-300" /> Starting point</span>
+        <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Latest recorded week</span>
+      </div>
+      {categories.map((category) => {
+        const color = categoryColors[category] ?? { bar: "bg-zinc-400", text: "text-zinc-600" };
+        const baseline = data.baselineByCategory[category] ?? 0;
+        const latest = data.latestWeekByCategory[category] ?? 0;
+        return (
+          <div key={category}>
+            <div className="mb-2 flex items-baseline justify-between gap-3">
+              <span className={`text-sm font-medium ${color.text}`}>{categoryLabel[category] ?? category}</span>
+              <span className="text-xs tabular-nums text-zinc-400">
+                {formatNumber(latest)} <span className="text-zinc-300">/</span> {formatNumber(baseline)} kg
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                <div className="h-full rounded-full bg-zinc-300" style={{ width: `${(baseline / max) * 100}%` }} />
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                <div className={`h-full rounded-full ${color.bar}`} style={{ width: `${(latest / max) * 100}%` }} />
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      <p className="pt-1 text-xs leading-5 text-zinc-400">Latest-week values are not extrapolated to a full week; compare with the baseline as an estimate, not a measurement.</p>
+    </div>
+  );
+}
+
+export default function StatsPageContent({ data }: { data: StatsPageData }) {
+  const loggedWeeks = data.weeks.filter((week) => week.totalKgCo2e !== null);
+  const latestWeek = [...loggedWeeks].reverse()[0];
+  const latestWeekIsComplete = Boolean(latestWeek && (latestWeek.trackedDays === 7 || latestWeek.usedWeeklyLegacy));
+  const changePercent = latestWeekIsComplete && latestWeek && data.baselineTotalKgCo2e && data.baselineTotalKgCo2e > 0
+    ? Math.round(((latestWeek.totalKgCo2e! - data.baselineTotalKgCo2e) / data.baselineTotalKgCo2e) * 100)
+    : null;
+
+  return (
+    <main className="mx-auto min-w-0 max-w-7xl space-y-8 px-4 py-7 sm:px-6 lg:px-10 lg:py-10 animation-fade-in">
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Your impact, over time</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">Progress at a glance</h1>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-500">
+            Activities and saved routines help you understand your estimated footprint, {data.displayName}.
+          </p>
+        </div>
+        <Link
+          href={data.baselineTotalKgCo2e === null ? "/dashboard/wizard" : "/dashboard/check-in"}
+          className="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800"
+        >
+          {data.baselineTotalKgCo2e === null ? "Set your starting point" : "Add activities"} <MoveRight size={16} aria-hidden="true" />
+        </Link>
+      </header>
+
+      <section className="relative overflow-hidden rounded-3xl bg-[#103c31] p-6 text-white shadow-[0_20px_60px_-35px_rgba(16,60,49,0.6)] sm:p-8 lg:p-9">
+        <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-white/10" />
+        <div className="pointer-events-none absolute -right-2 -top-10 h-52 w-52 rounded-full border border-white/10" />
+        <div className="relative grid gap-8 lg:grid-cols-[0.85fr_1.4fr] lg:items-center lg:gap-12">
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-medium text-emerald-100">
+              <Sparkles size={14} aria-hidden="true" /> Your last 12 weeks
+            </div>
+            <p className="mt-7 text-sm font-medium text-emerald-100/75">Estimated emissions in the last 12 weeks</p>
+            <div className="mt-1 flex items-baseline gap-2">
+              <span className="text-5xl font-semibold tracking-tight tabular-nums sm:text-6xl">{formatNumber(data.totalKgCo2e)}</span>
+              <span className="text-sm font-medium text-emerald-100/70">kg CO₂e</span>
+            </div>
+            <p className="mt-3 max-w-sm text-sm leading-6 text-emerald-50/70">
+              {loggedWeeks.length === 0
+                ? "Your trend will appear after you record activities or add a recurring routine."
+                : `${loggedWeeks.length} ${loggedWeeks.length === 1 ? "week has" : "weeks have"} recorded or scheduled estimates. Partial weeks are not scaled.`}
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3">
+                <p className="text-xs text-emerald-100/60">Days with saved entries</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{data.trackedDayCount}</p>
+              </div>
+              {latestWeek && (
+                <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3">
+                  <p className="text-xs text-emerald-100/60">Latest week</p>
+                  <p className="mt-1 text-lg font-semibold tabular-nums">{formatNumber(latestWeek.totalKgCo2e!)} <span className="text-xs font-normal text-emerald-100/60">kg</span></p>
+                </div>
+              )}
+              <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3">
+                <p className="text-xs text-emerald-100/60">Manual and check-in estimates</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{formatNumber(data.manualTotalKgCo2e)} <span className="text-xs font-normal text-emerald-100/60">kg</span></p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3">
+                <p className="text-xs text-emerald-100/60">Routine estimates</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{formatNumber(data.routineTotalKgCo2e)} <span className="text-xs font-normal text-emerald-100/60">kg</span></p>
+              </div>
+              {changePercent !== null && (
+                <div className="rounded-2xl border border-white/10 bg-white/[0.07] px-4 py-3">
+                  <p className="text-xs text-emerald-100/60">vs. starting point</p>
+                  <p className="mt-1 inline-flex items-center gap-1 text-lg font-semibold tabular-nums">
+                    {changePercent <= 0 ? <ArrowDownRight size={17} /> : <ArrowUpRight size={17} />}
+                    {Math.abs(changePercent)}%
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.045] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-sm font-semibold">Weekly emissions</h2>
+                <p className="mt-1 text-xs text-emerald-100/60">Recorded amounts and scheduled routines</p>
+              </div>
+              <ChartNoAxesCombined className="text-emerald-200/70" size={20} strokeWidth={1.7} aria-hidden="true" />
+            </div>
+            <WeeklyTrendChart data={data} />
+          </div>
+        </div>
+      </section>
+
+      {data.previousPeriodChangePct !== null && (
+        <section className="rounded-2xl border border-zinc-200 bg-white p-5 text-sm text-zinc-700">
+          Compared with the previous complete recorded week, estimates are{" "}
+          <strong>{Math.abs(data.previousPeriodChangePct)}% {data.previousPeriodChangePct < 0 ? "lower" : "higher"}</strong>.
+          This comparison is shown only when both weeks have full tracking coverage.
+        </section>
+      )}
+
+      {data.hasMissingRoutineFactors && (
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+          Some recurring routines have no saved emission-factor snapshot and are excluded from totals until updated.
+        </p>
+      )}
+
+      {data.recommendation && (
+        <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">A place to explore</p>
+          <h2 className="mt-2 font-semibold text-zinc-900">
+            {categoryLabel[data.recommendation.category] ?? data.recommendation.category} is a notable category in your latest recorded week
+            {data.recommendation.isFocusCategory ? " and one of your focus areas" : ""}
+          </h2>
+          <p className="mt-1 text-sm leading-6 text-zinc-700">
+            {data.recommendation.style === "weekly_challenges"
+              ? `This week, review one recorded ${categoryLabel[data.recommendation.category]?.toLowerCase() ?? data.recommendation.category} entry and check its quantity and factor source. This is a reflection prompt, not a promised reduction.`
+              : data.recommendation.style === "detailed"
+                ? `This category contributes ${formatNumber(data.recommendation.amount)} kg CO₂e to the latest week's estimate. The amount is based on saved entries and routine assumptions; reviewing those inputs may help you understand the estimate, but no reduction is guaranteed.`
+                : `It contributes ${formatNumber(data.recommendation.amount)} kg CO₂e to the latest week's estimate. Reviewing a recorded entry may help you understand the inputs; no reduction is guaranteed.`}
+          </p>
+          <Link href="/dashboard/check-in" className="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline">
+            Review activities
+          </Link>
+        </section>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+        <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-7">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">Where it comes from</p>
+              <h2 className="mt-2 text-xl font-semibold tracking-tight text-zinc-900">Your footprint by category</h2>
+              <p className="mt-1 text-sm text-zinc-500">See how your latest week compares with your starting point.</p>
+            </div>
+            <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
+              <Leaf size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+          </div>
+          <div className="mt-7">
+            <CategoryComparison data={data} />
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-7">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">A strong habit</p>
+              <h2 className="mt-2 text-xl font-semibold tracking-tight text-zinc-900">Tracking coverage</h2>
+            </div>
+            <div className="rounded-2xl bg-sky-50 p-3 text-sky-700">
+              <CalendarDays size={20} strokeWidth={1.8} aria-hidden="true" />
+            </div>
+          </div>
+          <div className="mt-7 flex items-end gap-3">
+            <span className="text-5xl font-semibold tracking-tight tabular-nums text-zinc-950">{data.trackedDayCount}</span>
+            <span className="mb-1 text-sm text-zinc-500">days with saved entries</span>
+          </div>
+          <div className="mt-5 grid grid-cols-12 gap-1.5" aria-label={`${data.trackedDayCount} days with saved entries in the last 12 weeks`}>
+            {data.weeks.map((week) => (
+              <div key={week.startDate} className="flex flex-col gap-1" title={`${week.label}: ${week.trackedDays} days with saved entries`}>
+                {Array.from({ length: 7 }, (_, day) => {
+                  const date = new Date(`${week.startDate}T00:00:00.000Z`);
+                  date.setUTCDate(date.getUTCDate() + day);
+                  return (
+                    <span
+                      key={day}
+                      className={`h-2.5 rounded-[3px] ${week.trackedDates.includes(date.toISOString().slice(0, 10)) ? "bg-emerald-500" : "bg-zinc-100"}`}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 flex justify-between text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+            <span>12 weeks ago</span><span>Each column is a week</span>
+          </div>
+          <p className="mt-5 rounded-2xl bg-zinc-50 p-4 text-sm leading-6 text-zinc-600">
+            {data.trackedDayCount === 0
+              ? "Add an activity or adjust a routine to start building your history."
+              : `${data.trackedDayCount} days in the last 12 weeks have saved activity or routine-adjustment entries. Unlogged days remain uncounted; partial weeks are not scaled.`}
+          </p>
+        </section>
+      </div>
+
+      <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-7">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">Your recent activity</p>
+            <h2 className="mt-2 text-xl font-semibold tracking-tight text-zinc-900">Small choices, adding up</h2>
+          </div>
+          <Link href="/dashboard/check-in" className="text-sm font-semibold text-emerald-700 transition hover:text-emerald-900">
+            Add an activity <span aria-hidden="true">→</span>
+          </Link>
+        </div>
+        {data.recentLogs.length === 0 ? (
+          <div className="mt-6 rounded-2xl bg-zinc-50 px-5 py-8 text-center">
+            <p className="text-sm font-medium text-zinc-800">Your activity history starts here</p>
+            <p className="mt-1 text-sm text-zinc-500">Add an activity or create a routine to begin tracking.</p>
+            <Link href="/dashboard/check-in" className="mt-4 inline-flex text-sm font-semibold text-emerald-700 hover:text-emerald-900">
+              Get started <MoveRight size={15} className="ml-2" aria-hidden="true" />
+            </Link>
+          </div>
+        ) : (
+          <ul className="mt-5 divide-y divide-zinc-100">
+            {data.recentLogs.map((log, index) => {
+              const color = categoryColors[log.category] ?? { bar: "bg-zinc-400", text: "text-zinc-600" };
+              return (
+                <li key={`${log.log_date}-${log.category}-${index}`} className="flex items-center justify-between gap-4 py-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${color.bar}`} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-zinc-800">{log.label}</p>
+                      <p className="mt-0.5 text-xs text-zinc-400">{categoryLabel[log.category] ?? log.category} <span className="px-1">·</span> {log.log_date}</p>
+                    </div>
+                  </div>
+                  <p className="shrink-0 text-sm font-semibold tabular-nums text-zinc-700">{formatNumber(Number(log.emissions_kg_co2e), 2)} <span className="text-xs font-normal text-zinc-400">kg CO₂e</span></p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}

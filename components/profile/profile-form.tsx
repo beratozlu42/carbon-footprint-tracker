@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { categoryLabel } from "@/components/dashboard/constants";
+import type { FocusCategory, UserPreferences } from "@/lib/user-preferences";
 
 type Props = {
   initialFullName: string;
   email: string;
-  userId: string;
   country: string;
   city: string;
   yearlyGoalKgCo2e: string;
   avatarUrl: string;
+  preferences: UserPreferences;
 };
 
 type ProfileValues = {
@@ -20,16 +22,17 @@ type ProfileValues = {
   city: string;
   yearlyGoalKgCo2e: string;
   avatarUrl: string;
+  preferences: UserPreferences;
 };
 
 export default function ProfileForm({
   initialFullName,
   email,
-  userId,
   country,
   city,
   yearlyGoalKgCo2e,
   avatarUrl,
+  preferences,
 }: Props) {
   const initialValues: ProfileValues = {
     fullName: initialFullName,
@@ -37,6 +40,7 @@ export default function ProfileForm({
     city,
     yearlyGoalKgCo2e,
     avatarUrl,
+    preferences,
   };
   const [profile, setProfile] = useState(initialValues);
   const [formValues, setFormValues] = useState(initialValues);
@@ -88,6 +92,7 @@ export default function ProfileForm({
         city: formValues.city.trim(),
         yearlyGoalKgCo2e: yearlyGoal,
         avatarUrl: formValues.avatarUrl.trim(),
+        preferences: formValues.preferences,
       };
       const { error: updateError } = await supabase
         .from("profiles")
@@ -98,6 +103,11 @@ export default function ProfileForm({
           city: updatedValues.city || null,
           yearly_goal_kg_co2e: yearlyGoal ? Number(yearlyGoal) : null,
           avatar_url: updatedValues.avatarUrl || null,
+          check_in_frequency: updatedValues.preferences.checkInFrequency,
+          main_goal: updatedValues.preferences.mainGoal,
+          time_commitment: updatedValues.preferences.timeCommitment,
+          focus_categories: updatedValues.preferences.focusCategories,
+          recommendation_style: updatedValues.preferences.recommendationStyle,
         })
         .eq("id", user.id);
 
@@ -113,6 +123,13 @@ export default function ProfileForm({
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const updatePreferences = (updates: Partial<UserPreferences>) => {
+    setFormValues((current) => ({
+      ...current,
+      preferences: { ...current.preferences, ...updates },
+    }));
   };
 
   return (
@@ -242,6 +259,89 @@ export default function ProfileForm({
               className="mt-2 w-full rounded-lg border border-zinc-300 px-3 py-2.5 text-sm text-zinc-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
+
+          <fieldset className="space-y-5 rounded-xl border border-zinc-200 p-5">
+            <legend className="px-2 text-base font-semibold text-zinc-900">Check-in &amp; support preferences</legend>
+            <label className="block text-sm font-medium text-zinc-800">
+              Check-in frequency
+              <select
+                value={formValues.preferences.checkInFrequency}
+                onChange={(event) => updatePreferences({ checkInFrequency: event.target.value as UserPreferences["checkInFrequency"] })}
+                className="mt-2 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 font-normal text-zinc-900"
+              >
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+              </select>
+            </label>
+
+            <label className="block text-sm font-medium text-zinc-800">
+              Main goal <span className="font-normal text-zinc-500">(optional)</span>
+              <select
+                value={formValues.preferences.mainGoal ?? ""}
+                onChange={(event) => updatePreferences({ mainGoal: event.target.value ? event.target.value as UserPreferences["mainGoal"] : null })}
+                className="mt-2 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 font-normal text-zinc-900"
+              >
+                <option value="">Not set</option>
+                <option value="understand_footprint">Understand my carbon footprint</option>
+                <option value="reduce_footprint">Reduce my carbon footprint</option>
+                <option value="track_habits">Track my habits</option>
+                <option value="learn_sustainable_lifestyle">Learn about a sustainable lifestyle</option>
+              </select>
+            </label>
+
+            <label className="block text-sm font-medium text-zinc-800">
+              Time commitment <span className="font-normal text-zinc-500">(optional)</span>
+              <select
+                value={formValues.preferences.timeCommitment ?? ""}
+                onChange={(event) => updatePreferences({ timeCommitment: event.target.value ? event.target.value as UserPreferences["timeCommitment"] : null })}
+                className="mt-2 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 font-normal text-zinc-900"
+              >
+                <option value="">Not set</option>
+                <option value="as_little_as_possible">As little time as possible</option>
+                <option value="about_one_minute_daily">About 1 minute a day</option>
+                <option value="more_details">I’m happy to enter more details</option>
+              </select>
+            </label>
+
+            <fieldset>
+              <legend className="text-sm font-medium text-zinc-800">
+                Areas to improve <span className="font-normal text-zinc-500">(optional)</span>
+              </legend>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {(["transport", "energy", "food", "travel", "shopping"] satisfies FocusCategory[]).map((category) => (
+                  <label key={category} className="flex items-center gap-2 text-sm text-zinc-700">
+                    <input
+                      type="checkbox"
+                      checked={formValues.preferences.focusCategories.includes(category)}
+                      onChange={(event) => {
+                        const focusCategories = event.target.checked
+                          ? [...formValues.preferences.focusCategories, category]
+                          : formValues.preferences.focusCategories.filter((value) => value !== category);
+                        updatePreferences({ focusCategories });
+                      }}
+                      className="h-4 w-4 accent-emerald-700"
+                    />
+                    {categoryLabel[category]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className="block text-sm font-medium text-zinc-800">
+              Recommendation style <span className="font-normal text-zinc-500">(optional)</span>
+              <select
+                value={formValues.preferences.recommendationStyle ?? ""}
+                onChange={(event) => updatePreferences({ recommendationStyle: event.target.value ? event.target.value as UserPreferences["recommendationStyle"] : null })}
+                className="mt-2 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 font-normal text-zinc-900"
+              >
+                <option value="">Not set</option>
+                <option value="quick_tips">Quick tips</option>
+                <option value="detailed">Detailed recommendations</option>
+                <option value="weekly_challenges">Small weekly challenges</option>
+                <option value="none">No recommendations</option>
+              </select>
+            </label>
+          </fieldset>
 
           <div>
             <label htmlFor="avatar-url" className="block text-sm font-medium text-zinc-800">

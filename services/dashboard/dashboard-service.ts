@@ -1,6 +1,6 @@
-import { isWeeklyCheckInDue } from "@/components/dashboard/check-in/weekly-check-in-utils";
 import type { ActivityRow, CategoryMap, DashboardProps } from "@/components/dashboard/types";
 import { createClient } from "@/lib/supabase/server";
+import type { FocusCategory } from "@/lib/user-preferences";
 
 export async function getDashboardData(): Promise<DashboardProps | null> {
   const supabase = await createClient();
@@ -16,11 +16,15 @@ export async function getDashboardData(): Promise<DashboardProps | null> {
 
   const profileResponse = await supabase
     .from("profiles")
-    .select("display_name, yearly_goal_kg_co2e")
+    .select("display_name, yearly_goal_kg_co2e, focus_categories")
     .eq("id", user.id)
     .maybeSingle();
   if (profileResponse.error) throw profileResponse.error;
-
+  const focusCategories: FocusCategory[] = Array.isArray(profileResponse.data?.focus_categories)
+    ? profileResponse.data.focus_categories.filter((category): category is FocusCategory =>
+      ["transport", "energy", "food", "travel", "shopping"].includes(category),
+    )
+    : [];
   const today = new Date();
   const yyyy = today.getFullYear();
   const mm = String(today.getMonth() + 1).padStart(2, "0");
@@ -31,6 +35,7 @@ export async function getDashboardData(): Promise<DashboardProps | null> {
   const logsResponse = await supabase
     .from("activity_logs")
     .select("log_date, category, emissions_kg_co2e, label")
+    .eq("user_id", user.id)
     .gte("log_date", monthStart)
     .lte("log_date", monthEnd)
     .order("log_date", { ascending: false })
@@ -48,24 +53,13 @@ export async function getDashboardData(): Promise<DashboardProps | null> {
   if (assessmentResponse.error) throw assessmentResponse.error;
 
   const assessment = assessmentResponse.data;
-  const [assessmentItemsResponse, lastWeeklyCheckInResponse] = await Promise.all([
-    assessment
-      ? supabase
-          .from("assessment_items")
-          .select("category, emissions_kg_co2e")
-          .eq("assessment_id", assessment.id)
-      : Promise.resolve({ data: [], error: null }),
-    supabase
-      .from("activity_logs")
-      .select("log_date")
-      .eq("user_id", user.id)
-      .like("notes", "Weekly check-in:%")
-      .order("log_date", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-  ]);
+  const assessmentItemsResponse = assessment
+    ? await supabase
+        .from("assessment_items")
+        .select("category, emissions_kg_co2e")
+        .eq("assessment_id", assessment.id)
+    : { data: [], error: null };
   if (assessmentItemsResponse.error) throw assessmentItemsResponse.error;
-  if (lastWeeklyCheckInResponse.error) throw lastWeeklyCheckInResponse.error;
 
   const assessmentByCategory: CategoryMap = {};
   for (const item of assessmentItemsResponse.data ?? []) {
@@ -83,8 +77,6 @@ export async function getDashboardData(): Promise<DashboardProps | null> {
     byCategory[row.category] = (byCategory[row.category] ?? 0) + emissions;
   }
 
-  const lastWeeklyCheckIn = lastWeeklyCheckInResponse.data;
-
   return {
     displayName: profileResponse.data?.display_name ?? user.email?.split("@")[0] ?? "you",
     yearlyGoalKgCo2e: profileResponse.data?.yearly_goal_kg_co2e ?? null,
@@ -97,10 +89,7 @@ export async function getDashboardData(): Promise<DashboardProps | null> {
     assessmentByCategory,
     recentLogs: logs.slice(0, 8),
     wizardCompleted: Boolean(assessment),
-    hasWeeklyCheckIn: Boolean(lastWeeklyCheckIn),
-    weeklyCheckInDue: isWeeklyCheckInDue(
-      lastWeeklyCheckIn?.log_date ?? assessment?.assessment_date ?? null,
-    ),
+    focusCategories,
   };
 }
 
@@ -113,16 +102,26 @@ export async function getDashboardLayoutData() {
   if (authError) throw authError;
   if (!user) return null;
 
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("display_name, avatar_url")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (error) throw error;
+  const [profileResponse, assessmentResponse] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name, avatar_url")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("footprint_assessments")
+      .select("id")
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (profileResponse.error) throw profileResponse.error;
+  if (assessmentResponse.error) throw assessmentResponse.error;
 
   return {
     user: { id: user.id, email: user.email ?? "" },
-    displayName: profile?.display_name ?? user.email?.split("@")[0] ?? "you",
-    avatarUrl: profile?.avatar_url ?? null,
+    displayName: profileResponse.data?.display_name ?? user.email?.split("@")[0] ?? "you",
+    avatarUrl: profileResponse.data?.avatar_url ?? null,
+    wizardCompleted: Boolean(assessmentResponse.data),
   };
 }

@@ -5,11 +5,24 @@ export type WizardStepId =
   | "food"
   | "travel"
   | "shopping"
-  | "result";
+  | "result"
+  | "cadence"
+  | "goal"
+  | "time"
+  | "focus"
+  | "recommendations";
 
 export type WizardAnswerValue = string | number | boolean | null;
 
-export type WizardCategory = Exclude<WizardStepId, "intro" | "result">;
+export type WizardCategory = Exclude<
+  WizardStepId,
+  "intro" | "result" | "cadence" | "goal" | "time" | "focus" | "recommendations"
+>;
+
+export type WizardPreferenceStepId = Extract<
+  WizardStepId,
+  "cadence" | "goal" | "time" | "focus" | "recommendations"
+>;
 
 export type WizardFactor = {
   id: number;

@@ -1,40 +1,28 @@
-import type { ReactNode } from "react";
 import { DashboardStats, CategoryBreakdown, RecentActivity } from "./index";
 import type { DashboardProps } from "./types";
 import Link from "next/link";
 
-export default function DashboardClient(props: DashboardProps & { children?: ReactNode }) {
-  const { displayName, yearlyGoalKgCo2e, monthTotalKgCo2e, assessmentTotalKgCo2e, assessmentDate, byCategory, assessmentByCategory, recentLogs, wizardCompleted, hasWeeklyCheckIn, weeklyCheckInDue } = props;
+export default function DashboardClient(props: DashboardProps) {
+  const { displayName, yearlyGoalKgCo2e, monthTotalKgCo2e, assessmentTotalKgCo2e, assessmentDate, byCategory, assessmentByCategory, recentLogs, wizardCompleted, focusCategories } = props;
 
   return (
     <main className="min-w-0 space-y-10 px-4 py-6 sm:px-6 lg:px-8 lg:py-12 animation-fade-in">
       {wizardCompleted ? (
         <div className="space-y-6 lg:space-y-10">
-          {props.children}
           <div className="max-w-2xl">
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">Overview</p>
             <h1 className="mt-3 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
-              Welcome back, {displayName ?? "there"}! {weeklyCheckInDue ? "It’s time for your weekly check-in." : "Here’s a summary of your recent activity."}
+              Welcome back, {displayName ?? "there"}!
             </h1>
           </div>
 
-          <div className="mb-6 flex flex-wrap items-center gap-3">
-            {weeklyCheckInDue && (
-              <Link
-                href="/dashboard/check-in"
-                className="inline-flex rounded-lg bg-emerald-700 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-800"
-              >
-                What did you do this week?
-              </Link>
-            )}
-            {hasWeeklyCheckIn && (
-              <Link
-                href="/dashboard/check-in?mode=edit"
-                className="inline-flex rounded-lg border border-emerald-700 px-5 py-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-50"
-              >
-                {weeklyCheckInDue ? "Edit last check-in" : "Update this week’s check-in"}
-              </Link>
-            )}
+          <div className="w-full m-auto mb-6 flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard/check-in"
+              className="inline-flex rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+            >
+              Add or edit today’s activities
+            </Link>
           </div>
 
           <DashboardStats
@@ -43,10 +31,11 @@ export default function DashboardClient(props: DashboardProps & { children?: Rea
             categoryCount={Object.keys(byCategory).length}
             assessmentTotalKgCo2e={assessmentTotalKgCo2e}
             assessmentDate={assessmentDate}
+            assessmentByCategory={assessmentByCategory}
           />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <CategoryBreakdown byCategory={byCategory} assessmentByCategory={assessmentByCategory} />
+            <CategoryBreakdown byCategory={byCategory} assessmentByCategory={assessmentByCategory} focusCategories={focusCategories} />
             <RecentActivity recentLogs={recentLogs} />
           </div>
         </div>
@@ -59,7 +48,7 @@ export default function DashboardClient(props: DashboardProps & { children?: Rea
             Let&apos;s calculate your starting footprint, {displayName}.
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-8 text-zinc-600">
-            Complete the one-time wizard to set your baseline. After that, your dashboard will track your week-to-week activity.
+            Complete the one-time wizard to set your baseline. After that, add activities on any day you want to track.
           </p>
           <Link
             href="/dashboard/wizard"

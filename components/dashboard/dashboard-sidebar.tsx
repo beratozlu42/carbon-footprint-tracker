@@ -2,18 +2,25 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, CalendarCheck, House, LayoutDashboard, UserRound } from "lucide-react";
+import { ArrowUpRight, ChartNoAxesCombined, House, LayoutDashboard, ListChecks, Repeat2, UserRound } from "lucide-react";
 
 const navigationItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/dashboard/check-in", label: "Weekly check-in", icon: CalendarCheck },
+  { href: "/dashboard/stats", label: "Progress", icon: ChartNoAxesCombined },
+  { href: "/dashboard/check-in", label: "Activities", icon: ListChecks },
+  { href: "/dashboard/habits", label: "Habits", icon: Repeat2 },
   { href: "/dashboard/profile", label: "Profile", icon: UserRound },
 ];
 
-export default function DashboardSidebar() {
+export default function DashboardSidebar({
+  wizardCompleted,
+}: {
+  wizardCompleted: boolean;
+}) {
   const pathname = usePathname();
+  const visibleNavigationItems = wizardCompleted ? navigationItems : navigationItems.slice(0, 1);
 
-  const renderNavigation = (mobile = false) => navigationItems.map(({ href, label, icon: Icon }) => {
+  const renderNavigation = (mobile = false) => visibleNavigationItems.map(({ href, label, icon: Icon }) => {
     const isActive = href === "/dashboard"
       ? pathname === href
       : pathname === href || pathname.startsWith(`${href}/`);

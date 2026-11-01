@@ -7,16 +7,18 @@ import { createClient } from "@/lib/supabase/client";
 import { categoryLabel } from "@/components/dashboard/constants";
 import { WIZARD_STEPS } from "../wizard/constants";
 import type { WizardChoice } from "../wizard/types";
-import type { WeeklyCheckInBaseline, WeeklyCheckInFactor, WeeklyCheckInSelection } from "./types";
+import type { CheckInBaseline, CheckInFactor, CheckInSelection } from "./types";
+import type { CheckInFrequency } from "@/lib/user-preferences";
 
 type Props = {
-  baselineItems: WeeklyCheckInBaseline[];
-  emissionFactors: WeeklyCheckInFactor[];
-  existingSelections: Partial<Record<WeeklyCheckInBaseline["category"], WeeklyCheckInSelection>>;
+  baselineItems: CheckInBaseline[];
+  emissionFactors: CheckInFactor[];
+  existingSelections: Partial<Record<CheckInBaseline["category"], CheckInSelection>>;
   hasExistingCheckIn: boolean;
-  isPreviousWeekCheckIn: boolean;
+  isPreviousPeriodCheckIn: boolean;
   logDate: string;
   loadError: string | null;
+  checkInFrequency: CheckInFrequency;
 };
 
 const categoryOrder = ["transport", "energy", "food", "travel", "shopping"];
@@ -25,14 +27,15 @@ function isCustomSelection(choiceId: string, options: WizardChoice[]): boolean {
   return choiceId === "custom" || !options.some((option) => option.id === choiceId);
 }
 
-export default function WeeklyCheckInClient({
+export default function CheckInClient({
   baselineItems,
   emissionFactors,
   existingSelections,
   hasExistingCheckIn,
-  isPreviousWeekCheckIn,
+  isPreviousPeriodCheckIn,
   logDate,
   loadError,
+  checkInFrequency,
 }: Props) {
   const router = useRouter();
   const [selections, setSelections] = useState(existingSelections);
@@ -47,6 +50,12 @@ export default function WeeklyCheckInClient({
   const currentFactors = emissionFactors.filter((factor) => factor.category === currentItem?.category);
   const currentStepChoices = WIZARD_STEPS.find((step) => step.id === currentItem?.category)?.choices ?? [];
   const isLastStep = currentStepIndex === orderedBaselineItems.length - 1;
+  const periodLabel = checkInFrequency === "daily" ? "day" : "week";
+  const cadenceLabel = checkInFrequency === "daily" ? "daily" : "weekly";
+  const currentPeriodPhrase = checkInFrequency === "daily" ? "today" : "this week";
+  const previousPeriodPhrase = checkInFrequency === "daily" ? "the previous day" : "your previous week";
+  const baselineAmount = (item: CheckInBaseline) =>
+    checkInFrequency === "daily" ? item.weeklyAmount / 7 : item.weeklyAmount;
   const progress = orderedBaselineItems.length
     ? ((currentStepIndex + 1) / orderedBaselineItems.length) * 100
     : 0;
@@ -62,11 +71,13 @@ export default function WeeklyCheckInClient({
   const estimatedTotal = orderedBaselineItems.reduce((total, item) => {
     const selection = selections[item.category];
     const factor = emissionFactors.find((option) => option.id === selection?.emissionFactorId);
-    const amount = selection ? Number(selection.amount) : item.weeklyAmount;
+    const amount = selection ? Number(selection.amount) : baselineAmount(item);
     return total + amount * (factor?.factorKgCo2e ?? item.factorKgCo2e);
   }, 0);
+  const lowEmissionThreshold = checkInFrequency === "daily" ? 100 / 7 : 100;
+  const moderateEmissionThreshold = checkInFrequency === "daily" ? 250 / 7 : 250;
   const resultStyles =
-    estimatedTotal <= 100
+    estimatedTotal <= lowEmissionThreshold
       ? {
         panel: "bg-emerald-600 text-white shadow-emerald-600/20",
         label: "text-emerald-100",
@@ -75,7 +86,7 @@ export default function WeeklyCheckInClient({
         description: "text-emerald-50",
         icon: "🌱",
       }
-      : estimatedTotal <= 250
+      : estimatedTotal <= moderateEmissionThreshold
         ? {
           panel: "border border-zinc-200 bg-white text-zinc-900 shadow-zinc-900/5",
           label: "text-emerald-700",
@@ -102,13 +113,14 @@ export default function WeeklyCheckInClient({
 
     try {
       const supabase = createClient();
-      const { error: saveError } = await supabase.rpc("save_weekly_checkin", {
+      const { error: saveError } = await supabase.rpc("save_activity_checkin", {
         p_log_date: logDate,
-          p_selections: orderedBaselineItems.map((item) => ({
+        p_frequency: checkInFrequency,
+        p_selections: orderedBaselineItems.map((item) => ({
           category: item.category,
-            choice_id: selections[item.category]?.choiceId,
-            emission_factor_id: selections[item.category]?.emissionFactorId,
-            amount: Number(selections[item.category]?.amount),
+          choice_id: selections[item.category]?.choiceId,
+          emission_factor_id: selections[item.category]?.emissionFactorId,
+          amount: Number(selections[item.category]?.amount),
         })),
       });
 
@@ -125,7 +137,7 @@ export default function WeeklyCheckInClient({
     }
   };
 
-  const updateCurrentSelection = (updates: Partial<WeeklyCheckInSelection>) => {
+  const updateCurrentSelection = (updates: Partial<CheckInSelection>) => {
     if (!currentItem) return;
 
     setSelections((current) => ({
@@ -133,7 +145,7 @@ export default function WeeklyCheckInClient({
       [currentItem.category]: {
         choiceId: "custom",
         emissionFactorId: currentItem.emissionFactorId ?? currentFactors[0]?.id ?? null,
-        amount: String(currentItem.weeklyAmount),
+        amount: String(baselineAmount(currentItem)),
         ...current[currentItem.category],
         ...updates,
       },
@@ -162,7 +174,7 @@ export default function WeeklyCheckInClient({
       [currentItem.category]: {
         choiceId: choice.id,
         emissionFactorId: factor.id,
-        amount: String(choice.estimatedQuantity),
+        amount: String(checkInFrequency === "daily" ? choice.estimatedQuantity / 7 : choice.estimatedQuantity),
       },
     }));
     setError(null);
@@ -170,7 +182,7 @@ export default function WeeklyCheckInClient({
 
   const goToNextStep = () => {
     if (!currentSelectionIsValid) {
-      setError("Choose an option and enter a valid weekly amount to continue.");
+      setError(`Choose an option and enter a valid ${periodLabel} amount to continue.`);
       return;
     }
 
@@ -191,7 +203,7 @@ export default function WeeklyCheckInClient({
 
     if (invalidIndex >= 0) {
       setCurrentStepIndex(invalidIndex);
-      setError("Choose an option and enter a valid weekly amount before saving.");
+      setError(`Choose an option and enter a valid ${periodLabel} amount before saving.`);
       return false;
     }
 
@@ -217,16 +229,16 @@ export default function WeeklyCheckInClient({
   return (
     <div className="mx-auto max-w-6xl px-6 py-6 lg:py-10">
       <div className="max-w-2xl">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">Weekly check-in</p>
+        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">{checkInFrequency === "daily" ? "Daily check-in" : "Weekly check-in"}</p>
         <h1 className="mt-3 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
-          {hasExistingCheckIn ? "Edit your last check-in" : "What did you do this week?"}
+          {hasExistingCheckIn ? "Edit your last check-in" : checkInFrequency === "daily" ? "What did you do today?" : "What did you do this week?"}
         </h1>
         <p className="mt-4 text-base leading-7 text-zinc-600">
           {hasExistingCheckIn
-            ? isPreviousWeekCheckIn
-              ? "Update the responses saved for your previous week."
-              : "Update the responses saved for this week."
-            : "Choose a category-specific pattern or enter your own weekly amount and emission factor."}
+            ? isPreviousPeriodCheckIn
+              ? `Update the responses saved for ${previousPeriodPhrase}.`
+              : `Update the responses saved for ${currentPeriodPhrase}.`
+            : `Choose a category-specific pattern or enter your own ${periodLabel} amount and emission factor.`}
         </p>
       </div>
 
@@ -241,10 +253,10 @@ export default function WeeklyCheckInClient({
           <div className="flex items-center justify-between gap-4 border-b border-zinc-100 pb-5">
             <div>
               <h2 className="text-xl font-semibold text-zinc-900">
-                {currentItem ? categoryLabel[currentItem.category] ?? currentItem.category : "Weekly check-in"}
+                {currentItem ? categoryLabel[currentItem.category] ?? currentItem.category : "Check-in"}
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
-                {currentItem?.label} · Typical week: {currentItem?.weeklyAmount.toFixed(2)} {currentItem?.unit}
+              {currentItem?.label} · Typical {periodLabel}: {currentItem ? baselineAmount(currentItem).toFixed(2) : "0.00"} {currentItem?.unit}
               </p>
             </div>
             <span className="shrink-0 text-sm font-medium tabular-nums text-zinc-500">
@@ -252,14 +264,16 @@ export default function WeeklyCheckInClient({
             </span>
           </div>
 
-          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-zinc-100" role="progressbar" aria-valuenow={currentStepIndex + 1} aria-valuemin={1} aria-valuemax={orderedBaselineItems.length} aria-label="Weekly check-in progress">
+          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-zinc-100" role="progressbar" aria-valuenow={currentStepIndex + 1} aria-valuemin={1} aria-valuemax={orderedBaselineItems.length} aria-label={`${checkInFrequency === "daily" ? "Daily" : "Weekly"} check-in progress`}>
             <div className="h-full rounded-full bg-emerald-600 transition-[width] duration-300" style={{ width: `${progress}%` }} />
           </div>
 
           {currentItem && (
             <>
               <fieldset className="mt-8">
-                <legend className="text-sm font-medium text-zinc-700">Choose the option that best describes this week.</legend>
+                <legend className="text-sm font-medium text-zinc-700">
+                  Choose the option that best describes {checkInFrequency === "daily" ? "today" : "this week"}.
+                </legend>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2" role="group" aria-label={`${currentItem.category} activity pattern`}>
                   {currentStepChoices.map((choice) => {
                     const factor = choice.isCustom
@@ -282,7 +296,7 @@ export default function WeeklyCheckInClient({
                         <span className="mt-1 block text-xs leading-5 text-zinc-600">{choice.description}</span>
                         {!choice.isCustom && factor && (
                           <span className="mt-2 block text-xs font-medium text-emerald-800">
-                            {choice.estimatedQuantity} {factor.unit} · {factor.name}
+                            {checkInFrequency === "daily" ? (choice.estimatedQuantity / 7).toFixed(2) : choice.estimatedQuantity} {factor.unit} · {factor.name}
                           </span>
                         )}
                       </button>
@@ -338,7 +352,7 @@ export default function WeeklyCheckInClient({
         <div className="space-y-6 lg:sticky lg:top-24">
           <aside className={`rounded-2xl p-6 shadow-xl transition-colors duration-300 sm:p-8 ${resultStyles.panel}`}>
             <p className={`text-sm font-medium ${resultStyles.label}`}>
-              Estimated {isPreviousWeekCheckIn ? "previous week" : "weekly footprint"}
+              Estimated {isPreviousPeriodCheckIn ? `${previousPeriodPhrase} estimate` : `${cadenceLabel} footprint`}
             </p>
             <div className="flex items-baseline justify-between gap-2">
               <p className="mt-4 text-5xl font-bold tabular-nums">{estimatedTotal.toFixed(1)}</p>
@@ -347,7 +361,7 @@ export default function WeeklyCheckInClient({
             <p className={`mt-1 text-sm ${resultStyles.unit}`}>kg CO₂e</p>
             <div className={`mt-8 border-t pt-6 ${resultStyles.border}`}>
               <p className={`text-sm leading-6 ${resultStyles.description}`}>
-                This estimate reflects your selected activity levels against your typical weekly baseline.
+                This estimate reflects your selected activity levels against your typical {periodLabel} baseline.
               </p>
             </div>
           </aside>

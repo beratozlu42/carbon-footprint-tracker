@@ -1,7 +1,7 @@
-export type WeeklyCheckInCategory = "transport" | "energy" | "food" | "travel" | "shopping";
+export type CheckInCategory = "transport" | "energy" | "food" | "travel" | "shopping";
 
-export type WeeklyCheckInBaseline = {
-  category: WeeklyCheckInCategory;
+export type CheckInBaseline = {
+  category: CheckInCategory;
   label: string;
   emissionFactorId: number | null;
   factorName: string;
@@ -10,15 +10,15 @@ export type WeeklyCheckInBaseline = {
   factorKgCo2e: number;
 };
 
-export type WeeklyCheckInFactor = {
+export type CheckInFactor = {
   id: number;
-  category: WeeklyCheckInCategory;
+  category: CheckInCategory;
   name: string;
   unit: string;
   factorKgCo2e: number;
 };
 
-export type WeeklyCheckInSelection = {
+export type CheckInSelection = {
   choiceId: string;
   emissionFactorId: number | null;
   amount: string;

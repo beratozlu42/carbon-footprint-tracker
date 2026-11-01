@@ -1,3 +1,5 @@
+import type { FocusCategory } from "@/lib/user-preferences";
+
 export type CategoryMap = Record<string, number>;
 
 export type ActivityRow = {
@@ -17,6 +19,5 @@ export type DashboardProps = {
   assessmentByCategory: CategoryMap;
   recentLogs: ActivityRow[];
   wizardCompleted: boolean;
-  hasWeeklyCheckIn: boolean;
-  weeklyCheckInDue: boolean;
+  focusCategories: FocusCategory[];
 };

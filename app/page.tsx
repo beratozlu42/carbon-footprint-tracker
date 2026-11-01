@@ -2,9 +2,8 @@ import { getHomePageUser } from "@/services/home/home-service";
 import {
   HeroBackground,
   HeroCopy,
-  FeaturesSection,
-  ThesisFoundation,
-  InfoSection,
+  ReasonSection,
+  HowItWorksSection,
   Navbar,
 } from "@/components/home";
 
@@ -18,9 +17,8 @@ export default async function Home() {
         <HeroBackground />
         <HeroCopy user={user} />
       </section>
-      <FeaturesSection />
-      <InfoSection />
-      <ThesisFoundation user={user} />
+      <ReasonSection />
+      <HowItWorksSection />
     </>
   );
 }

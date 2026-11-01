@@ -18,7 +18,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         avatarUrl={layoutData.avatarUrl}
       />
       <div className="min-h-[calc(100vh-4.5rem)]">
-        <DashboardSidebar />
+        <DashboardSidebar
+          wizardCompleted={layoutData.wizardCompleted}
+        />
         <div className="min-w-0 lg:ml-60">{children}</div>
       </div>
     </div>

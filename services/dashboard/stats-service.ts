@@ -1,0 +1,318 @@
+import { getUtcDateString } from "@/components/dashboard/check-in/check-in-utils";
+import type { ActivityRow, CategoryMap } from "@/components/dashboard/types";
+import { habitOccursOnDate, type HabitFrequency } from "@/lib/carbon/habits";
+import { chooseCategoryRecommendation } from "@/lib/carbon/recommendations";
+import { getPreviousPeriodChangePct } from "@/lib/carbon/stats";
+import { createClient } from "@/lib/supabase/server";
+
+export type StatsWeek = {
+  startDate: string;
+  label: string;
+  totalKgCo2e: number | null;
+  manualKgCo2e: number;
+  routineKgCo2e: number;
+  trackedDays: number;
+  trackedDates: string[];
+  hasWeeklyEntry: boolean;
+  usedWeeklyLegacy: boolean;
+};
+
+export type StatsPageData = {
+  displayName: string;
+  weeks: StatsWeek[];
+  totalKgCo2e: number;
+  manualTotalKgCo2e: number;
+  routineTotalKgCo2e: number;
+  trackedDayCount: number;
+  hasMissingRoutineFactors: boolean;
+  previousPeriodChangePct: number | null;
+  baselineTotalKgCo2e: number | null;
+  baselineByCategory: CategoryMap;
+  latestWeekByCategory: CategoryMap;
+  recommendation: {
+    category: string;
+    amount: number;
+    style: "quick_tips" | "detailed" | "weekly_challenges";
+    isFocusCategory: boolean;
+  } | null;
+  recentLogs: ActivityRow[];
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_COUNT = 12;
+
+type StatsActivityRow = ActivityRow & {
+  notes: string | null;
+  habit_id: string | null;
+  emissions_kg_co2e: number | string;
+};
+
+type WeeklyLegacyTotals = {
+  total: number;
+  categories: CategoryMap;
+};
+
+function dateString(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+function mondayOf(date: Date): Date {
+  const monday = new Date(date);
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  return monday;
+}
+
+function weekLabel(date: Date): string {
+  return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(date);
+}
+
+function addToCategoryMap(map: Map<string, CategoryMap>, key: string, category: string, amount: number) {
+  const categories = map.get(key) ?? {};
+  categories[category] = (categories[category] ?? 0) + amount;
+  map.set(key, categories);
+}
+
+function sumForDates(values: Map<string, number>, dates: string[]): number {
+  return dates.reduce((sum, date) => sum + (values.get(date) ?? 0), 0);
+}
+
+export async function getStatsPageData(): Promise<StatsPageData | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) return null;
+
+  const todayString = getUtcDateString();
+  const today = new Date(`${todayString}T00:00:00.000Z`);
+  const currentMonday = mondayOf(today);
+  const firstWeek = new Date(currentMonday.getTime() - (WEEK_COUNT - 1) * 7 * DAY_MS);
+  const firstWeekDate = dateString(firstWeek);
+  const [profileResponse, assessmentResponse] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name, recommendation_style, focus_categories")
+      .eq("id", user.id)
+      .maybeSingle(),
+    supabase
+      .from("footprint_assessments")
+      .select("id, total_footprint_kg_co2e")
+      .eq("user_id", user.id)
+      .order("assessment_date", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (profileResponse.error) throw profileResponse.error;
+  if (assessmentResponse.error) throw assessmentResponse.error;
+
+  const [logsResponse, assessmentItemsResponse, habitsResponse] = await Promise.all([
+    supabase
+      .from("activity_logs")
+      .select("log_date, category, emissions_kg_co2e, label, notes, habit_id")
+      .eq("user_id", user.id)
+      .gte("log_date", firstWeekDate)
+      .lte("log_date", todayString)
+      .order("log_date", { ascending: false }),
+    assessmentResponse.data
+      ? supabase
+          .from("assessment_items")
+          .select("category, emissions_kg_co2e")
+          .eq("assessment_id", assessmentResponse.data.id)
+      : Promise.resolve({ data: [], error: null }),
+    supabase
+      .from("habits")
+      .select("id, category, amount, frequency, active_days, effective_from, effective_to, factor_kg_co2e")
+      .eq("user_id", user.id)
+      .lte("effective_from", todayString)
+      .or(`effective_to.is.null,effective_to.gte.${firstWeekDate}`),
+  ]);
+  if (logsResponse.error) throw logsResponse.error;
+  if (assessmentItemsResponse.error) throw assessmentItemsResponse.error;
+  if (habitsResponse.error) throw habitsResponse.error;
+
+  const weeks = Array.from({ length: WEEK_COUNT }, (_, index) => {
+    const start = new Date(firstWeek.getTime() + index * 7 * DAY_MS);
+    return {
+      startDate: dateString(start),
+      label: weekLabel(start),
+      totalKgCo2e: null as number | null,
+      manualKgCo2e: 0,
+      routineKgCo2e: 0,
+      trackedDays: 0,
+      trackedDates: [] as string[],
+      hasWeeklyEntry: false,
+      usedWeeklyLegacy: false,
+    };
+  });
+  const logs = (logsResponse.data ?? []) as StatsActivityRow[];
+  const dailyManualTotals = new Map<string, number>();
+  const dailyManualCategories = new Map<string, CategoryMap>();
+  const weeklyLegacyTotals = new Map<string, WeeklyLegacyTotals>();
+  const routineAdjustmentLogs = new Map<string, StatsActivityRow>();
+  const trackedDatesByWeek = new Map<string, Set<string>>();
+  const explicitActivityDates = new Set<string>();
+
+  for (const log of logs) {
+    const amount = Number(log.emissions_kg_co2e) || 0;
+    const weekStart = dateString(mondayOf(new Date(`${log.log_date}T00:00:00.000Z`)));
+    const trackedDates = trackedDatesByWeek.get(weekStart) ?? new Set<string>();
+    trackedDates.add(log.log_date);
+    trackedDatesByWeek.set(weekStart, trackedDates);
+
+    if (log.notes?.startsWith("Weekly check-in:")) {
+      const current = weeklyLegacyTotals.get(weekStart) ?? { total: 0, categories: {} };
+      current.total += amount;
+      current.categories[log.category] = (current.categories[log.category] ?? 0) + amount;
+      weeklyLegacyTotals.set(weekStart, current);
+      continue;
+    }
+
+    explicitActivityDates.add(log.log_date);
+    if (log.habit_id) {
+      routineAdjustmentLogs.set(`${log.habit_id}:${log.log_date}`, log);
+      continue;
+    }
+
+    dailyManualTotals.set(log.log_date, (dailyManualTotals.get(log.log_date) ?? 0) + amount);
+    addToCategoryMap(dailyManualCategories, log.log_date, log.category, amount);
+  }
+
+  const routineTotals = new Map<string, number>();
+  const routineCategories = new Map<string, CategoryMap>();
+  let hasMissingRoutineFactors = false;
+  const dateCount = Math.floor((today.getTime() - firstWeek.getTime()) / DAY_MS) + 1;
+  const allDates = Array.from({ length: dateCount }, (_, index) => {
+    const date = new Date(firstWeek.getTime() + index * DAY_MS);
+    return dateString(date);
+  });
+  for (const date of allDates) {
+    for (const habit of habitsResponse.data ?? []) {
+      if (
+        habit.effective_from > date ||
+        (habit.effective_to !== null && habit.effective_to < date) ||
+        !habitOccursOnDate(habit.frequency as HabitFrequency, habit.active_days, date)
+      ) {
+        continue;
+      }
+
+      const adjustment = routineAdjustmentLogs.get(`${habit.id}:${date}`);
+      let emissions: number;
+      if (adjustment) {
+        emissions = Number(adjustment.emissions_kg_co2e) || 0;
+      } else if (habit.factor_kg_co2e === null) {
+        hasMissingRoutineFactors = true;
+        continue;
+      } else {
+        emissions = Number(habit.amount) * Number(habit.factor_kg_co2e);
+      }
+
+      routineTotals.set(date, (routineTotals.get(date) ?? 0) + emissions);
+      addToCategoryMap(routineCategories, date, habit.category, emissions);
+    }
+  }
+
+  for (const week of weeks) {
+    const weekDates = Array.from({ length: 7 }, (_, day) => {
+      const date = new Date(`${week.startDate}T00:00:00.000Z`);
+      date.setUTCDate(date.getUTCDate() + day);
+      return dateString(date);
+    }).filter((date) => date <= todayString);
+    const trackedDates = [...(trackedDatesByWeek.get(week.startDate) ?? [])].sort();
+    const manualTotal = sumForDates(dailyManualTotals, weekDates);
+    const routineTotal = sumForDates(routineTotals, weekDates);
+    const legacy = weeklyLegacyTotals.get(week.startDate);
+    const hasDailyEntries = trackedDates.some((date) => explicitActivityDates.has(date));
+
+    week.trackedDates = trackedDates;
+    week.trackedDays = trackedDates.length;
+    week.hasWeeklyEntry = legacy !== undefined;
+    if (hasDailyEntries) {
+      week.manualKgCo2e = manualTotal;
+      week.routineKgCo2e = routineTotal;
+      week.totalKgCo2e = manualTotal + routineTotal;
+    } else if (legacy) {
+      week.manualKgCo2e = legacy.total;
+      week.totalKgCo2e = legacy.total;
+      week.usedWeeklyLegacy = true;
+    } else if (manualTotal > 0 || routineTotals.size > 0 && weekDates.some((date) => routineTotals.has(date))) {
+      week.manualKgCo2e = manualTotal;
+      week.routineKgCo2e = routineTotal;
+      week.totalKgCo2e = manualTotal + routineTotal;
+    }
+  }
+
+  const baselineByCategory: CategoryMap = {};
+  for (const item of assessmentItemsResponse.data ?? []) {
+    baselineByCategory[item.category] =
+      (baselineByCategory[item.category] ?? 0) + (Number(item.emissions_kg_co2e) || 0);
+  }
+
+  const latestLoggedWeek = [...weeks].reverse().find((week) => week.totalKgCo2e !== null);
+  const latestWeekByCategory: CategoryMap = {};
+  let manualTotalKgCo2e = 0;
+  let routineTotalKgCo2e = 0;
+  for (const week of weeks) {
+    manualTotalKgCo2e += week.manualKgCo2e;
+    routineTotalKgCo2e += week.routineKgCo2e;
+  }
+
+  if (latestLoggedWeek) {
+    const latestDates = Array.from({ length: 7 }, (_, day) => {
+      const date = new Date(`${latestLoggedWeek.startDate}T00:00:00.000Z`);
+      date.setUTCDate(date.getUTCDate() + day);
+      return dateString(date);
+    }).filter((date) => date <= todayString);
+    const usesDailyEntries = latestLoggedWeek.trackedDates.some((date) =>
+      explicitActivityDates.has(date),
+    );
+
+    if (usesDailyEntries || !weeklyLegacyTotals.has(latestLoggedWeek.startDate)) {
+      for (const date of latestDates) {
+        for (const [category, amount] of Object.entries(dailyManualCategories.get(date) ?? {})) {
+          latestWeekByCategory[category] = (latestWeekByCategory[category] ?? 0) + amount;
+        }
+        for (const [category, amount] of Object.entries(routineCategories.get(date) ?? {})) {
+          latestWeekByCategory[category] = (latestWeekByCategory[category] ?? 0) + amount;
+        }
+      }
+    } else {
+      Object.assign(latestWeekByCategory, weeklyLegacyTotals.get(latestLoggedWeek.startDate)?.categories);
+    }
+  }
+
+  const trackedDayCount = new Set(logs.map((log) => log.log_date)).size;
+  const focusCategories = Array.isArray(profileResponse.data?.focus_categories)
+    ? profileResponse.data.focus_categories.filter(
+        (category): category is "transport" | "energy" | "food" | "travel" | "shopping" =>
+          ["transport", "energy", "food", "travel", "shopping"].includes(category),
+      )
+    : [];
+  const recommendation = chooseCategoryRecommendation(
+    latestWeekByCategory,
+    focusCategories,
+    profileResponse.data?.recommendation_style ?? null,
+  );
+  const previousPeriodChangePct = getPreviousPeriodChangePct(weeks);
+  const totalKgCo2e = weeks.reduce((total, week) => total + (week.totalKgCo2e ?? 0), 0);
+
+  return {
+    displayName: profileResponse.data?.display_name ?? user.email?.split("@")[0] ?? "there",
+    weeks,
+    totalKgCo2e: Number(totalKgCo2e.toFixed(2)),
+    manualTotalKgCo2e: Number(manualTotalKgCo2e.toFixed(2)),
+    routineTotalKgCo2e: Number(routineTotalKgCo2e.toFixed(2)),
+    trackedDayCount,
+    hasMissingRoutineFactors,
+    previousPeriodChangePct,
+    baselineTotalKgCo2e: assessmentResponse.data
+      ? Number(assessmentResponse.data.total_footprint_kg_co2e)
+      : null,
+    baselineByCategory,
+    latestWeekByCategory,
+    recommendation,
+    recentLogs: logs.filter((log) => !log.habit_id).slice(0, 8),
+  };
+}
