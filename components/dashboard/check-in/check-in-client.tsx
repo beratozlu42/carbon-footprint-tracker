@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { saveCheckIn as saveCheckInAction } from "@/services/dashboard/check-in-actions";
 import { categoryLabel } from "@/components/dashboard/constants";
 import { WIZARD_STEPS } from "../wizard/constants";
 import type { WizardChoice } from "../wizard/types";
@@ -112,20 +112,19 @@ export default function CheckInClient({
     setError(null);
 
     try {
-      const supabase = createClient();
-      const { error: saveError } = await supabase.rpc("save_activity_checkin", {
-        p_log_date: logDate,
-        p_frequency: checkInFrequency,
-        p_selections: orderedBaselineItems.map((item) => ({
+      const { error: saveError } = await saveCheckInAction({
+        logDate,
+        frequency: checkInFrequency,
+        selections: orderedBaselineItems.map((item) => ({
           category: item.category,
-          choice_id: selections[item.category]?.choiceId,
-          emission_factor_id: selections[item.category]?.emissionFactorId,
+          choiceId: selections[item.category]?.choiceId ?? "",
+          emissionFactorId: selections[item.category]?.emissionFactorId ?? 0,
           amount: Number(selections[item.category]?.amount),
         })),
       });
 
       if (saveError) {
-        setError(saveError.message);
+        setError(saveError);
       } else {
         router.replace("/dashboard");
         router.refresh();

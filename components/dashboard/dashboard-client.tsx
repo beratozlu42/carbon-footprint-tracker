@@ -25,6 +25,7 @@ export default function DashboardClient(props: DashboardProps) {
             </Link>
           </div>
 
+          {/** Dashboard stats including monthly total, yearly goal, category count, and assessment details */}
           <DashboardStats
             monthTotalKgCo2e={monthTotalKgCo2e}
             yearlyGoalKgCo2e={yearlyGoalKgCo2e}
@@ -32,7 +33,7 @@ export default function DashboardClient(props: DashboardProps) {
             assessmentTotalKgCo2e={assessmentTotalKgCo2e}
             assessmentDate={assessmentDate}
             assessmentByCategory={assessmentByCategory}
-          />
+          />  
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <CategoryBreakdown byCategory={byCategory} assessmentByCategory={assessmentByCategory} focusCategories={focusCategories} />

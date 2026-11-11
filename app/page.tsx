@@ -1,6 +1,5 @@
 import { getHomePageUser } from "@/services/home/home-service";
 import {
-  HeroBackground,
   HeroCopy,
   ReasonSection,
   HowItWorksSection,
@@ -12,9 +11,8 @@ export default async function Home() {
 
   return (
     <>
-      <section className="home-page animation-fade-in relative overflow-hidden flex-1">
-        <Navbar user={user}/>
-        <HeroBackground />
+      <section className="home-page animation-fade-in flex-1 bg-white">
+        <Navbar user={user} />
         <HeroCopy user={user} />
       </section>
       <ReasonSection />

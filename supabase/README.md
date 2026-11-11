@@ -97,6 +97,7 @@ description or API key.
 
 Unit mismatches are not converted automatically. For example, a food amount described as
 portions cannot be treated as kilograms, and appliance hours cannot be treated as kWh unless
-the user supplies a supported quantity in the factor's displayed unit. Users can resolve
-these manually in the review form or remove those suggestions. No database changes are
-required.
+the user supplies a supported quantity in the factor's displayed unit. AI food extraction may
+suggest a clearly labeled standard gram estimate or plausible meal components; users can edit
+or remove each suggestion before saving. Non-food quantities are not estimated. No database
+changes are required.

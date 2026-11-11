@@ -6,6 +6,7 @@ import Link from "next/link";
 import { categoryLabel } from "@/components/dashboard/constants";
 import type { ResolvedActivityProposal } from "@/lib/ai/activity-extraction";
 import { canConfirmReviewActivities, isReviewActivityReady } from "@/lib/ai/activity-review";
+import { convertMassQuantity } from "@/lib/carbon/units";
 import { extractActivitiesWithGemini } from "@/services/dashboard/ai-activity-actions";
 import { deleteActivity, saveActivity } from "@/services/dashboard/activity-actions";
 import { saveHabitAdjustment } from "@/services/dashboard/habit-actions";
@@ -75,6 +76,7 @@ type AiProposal = ResolvedActivityProposal & {
   draftId: string;
   selectedFactorId: string;
   quantityInput: string;
+  quantityInputUnit: string;
 };
 
 const categoryOrder = ["transport", "food", "energy", "travel", "shopping"] as const;
@@ -107,6 +109,7 @@ export default function ActivityTracker({ date, today, factors, activities, habi
   const [selectedCategory, setSelectedCategory] = useState(availableCategories[0] ?? "transport");
   const [factorId, setFactorId] = useState("");
   const [amount, setAmount] = useState("");
+  const [amountUnit, setAmountUnit] = useState("g");
   const [confirmAdditionalEntry, setConfirmAdditionalEntry] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -148,6 +151,7 @@ export default function ActivityTracker({ date, today, factors, activities, habi
     setSelectedCategory(availableCategories[0] ?? "transport");
     setFactorId("");
     setAmount("");
+    setAmountUnit("g");
     setConfirmAdditionalEntry(false);
     setError(null);
   };
@@ -158,6 +162,7 @@ export default function ActivityTracker({ date, today, factors, activities, habi
     setSelectedCategory(activityCategory ?? availableCategories[0] ?? "transport");
     setFactorId(activity.emission_factor_id ? String(activity.emission_factor_id) : "");
     setAmount(String(activity.amount));
+    setAmountUnit(activity.unit);
     setConfirmAdditionalEntry(false);
     setError(null);
     setMessage(null);
@@ -174,11 +179,21 @@ export default function ActivityTracker({ date, today, factors, activities, habi
     setError(null);
     setMessage(null);
     try {
+      const amountInFactorUnit = selectedFactor.unit === "kg"
+        ? convertMassQuantity(Number(amount), amountUnit, selectedFactor.unit)
+        : amountUnit === selectedFactor.unit
+          ? Number(amount)
+          : null;
+      if (amountInFactorUnit === null) {
+        setError("Enter a valid quantity in the selected unit.");
+        return;
+      }
+
       const result = await saveActivity({
         id: editing?.id,
         category: selectedCategory,
         emissionFactorId: selectedFactor.id,
-        amount: Number(amount),
+        amount: amountInFactorUnit,
         logDate: date,
       });
       if (result.error) {
@@ -257,6 +272,8 @@ export default function ActivityTracker({ date, today, factors, activities, habi
         ...activity,
         draftId: `${Date.now()}-${index}`,
         selectedFactorId: activity.factorId === null ? "" : String(activity.factorId),
+        quantityInputUnit:
+          factors.find((factor) => factor.id === activity.factorId)?.unit ?? activity.unit ?? "",
         quantityInput:
           activity.resolutionMessage === null && activity.quantity !== null
             ? String(activity.quantity)
@@ -302,10 +319,20 @@ export default function ActivityTracker({ date, today, factors, activities, habi
           return;
         }
 
+        const quantityInFactorUnit = factor.unit === "kg"
+          ? convertMassQuantity(Number(proposal.quantityInput), proposal.quantityInputUnit, factor.unit)
+          : proposal.quantityInputUnit === factor.unit
+            ? Number(proposal.quantityInput)
+            : null;
+        if (quantityInFactorUnit === null) {
+          setAiError(`Enter a quantity in ${factor.unit} for ${factor.name}.`);
+          return;
+        }
+
         const result = await saveActivity({
           category: factor.category,
           emissionFactorId: factor.id,
-          amount: Number(proposal.quantityInput),
+          amount: quantityInFactorUnit,
           logDate: date,
         });
         if (result.error) {
@@ -539,7 +566,7 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                       maxLength={2000}
                       onChange={(event) => setAiDescription(event.target.value)}
                       rows={4}
-                      placeholder="For example: I took the bus for 8 km."
+                      placeholder="For example: I took the bus for 8 km, ate one portion of beef, or had a veggie pizza."
                       className={inputClassName}
                       required
                     />
@@ -552,7 +579,7 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                       className="mt-1"
                     />
                     <span>
-                      I understand this description will be sent to Google Gemini for activity extraction. The tracker does not save it; Google&apos;s data-handling terms apply.
+                      I understand this description will be sent to <span className="font-bold">Google Gemini</span> for activity extraction. The tracker does not save it; Google&apos;s data-handling terms apply.
                     </span>
                   </label>
                   <button
@@ -572,7 +599,7 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                     <div>
                       <h3 className="font-semibold text-zinc-900">Review suggestions</h3>
                       <p className="mt-1 text-xs leading-5 text-zinc-600">
-                        Check every category, factor, and quantity. The AI does not choose factor values or calculate emissions.
+                        AI may infer food components and serving sizes. Check every suggestion and edit or remove anything that does not match. The AI does not choose factor values or calculate emissions.
                       </p>
                     </div>
                     <ul className="space-y-3">
@@ -607,6 +634,16 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                             {proposal.additionalDetails && (
                               <p className="mt-1 text-xs leading-5 text-zinc-500">{proposal.additionalDetails}</p>
                             )}
+                            {proposal.ingredientInferred && (
+                              <p className="mt-2 text-xs font-medium text-amber-800">
+                                AI-inferred food component — verify or remove it.
+                              </p>
+                            )}
+                            {proposal.quantityEstimated && proposal.quantity !== null && (
+                              <p className="mt-2 text-xs font-medium text-amber-800">
+                                AI-estimated serving quantity — check or edit it before saving.
+                              </p>
+                            )}
                             {proposal.clarificationQuestion && (
                               <p className="mt-2 text-xs font-medium text-amber-800">{proposal.clarificationQuestion}</p>
                             )}
@@ -625,6 +662,9 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                                       category: nextCategory,
                                       selectedFactorId: "",
                                       quantityInput: "",
+                                      quantityInputUnit: "",
+                                      unitConversion: null,
+                                      factorMappingMessage: null,
                                     });
                                   }}
                                   className={inputClassName}
@@ -642,9 +682,15 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                                 <select
                                   value={proposal.selectedFactorId}
                                   onChange={(event) => {
+                                    const nextFactor = factors.find(
+                                      (factor) => factor.id === Number(event.target.value),
+                                    );
                                     updateAiProposal(proposal.draftId, {
                                       selectedFactorId: event.target.value,
                                       quantityInput: "",
+                                      quantityInputUnit: nextFactor?.unit ?? "",
+                                      unitConversion: null,
+                                      factorMappingMessage: null,
                                     });
                                   }}
                                   className={inputClassName}
@@ -659,22 +705,60 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                                 </select>
                               </label>
                               <label className="block text-xs font-medium text-zinc-700 sm:col-span-2">
-                                Quantity{selectedProposalFactor ? ` (${selectedProposalFactor.unit})` : ""}
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max="99999999.9999"
-                                  step="any"
-                                  inputMode="decimal"
-                                  value={proposal.quantityInput}
-                                  onChange={(event) =>
-                                    updateAiProposal(proposal.draftId, { quantityInput: event.target.value })
-                                  }
-                                  className={inputClassName}
-                                  disabled={!selectedProposalFactor || isConfirmingAi}
-                                />
+                                Quantity{selectedProposalFactor ? ` (${proposal.quantityInputUnit || selectedProposalFactor.unit})` : ""}
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="99999999.9999"
+                                    step="any"
+                                    inputMode="decimal"
+                                    value={proposal.quantityInput}
+                                    onChange={(event) =>
+                                      updateAiProposal(proposal.draftId, {
+                                        quantityInput: event.target.value,
+                                        unitConversion: null,
+                                      })
+                                    }
+                                    className={inputClassName}
+                                    disabled={!selectedProposalFactor || isConfirmingAi}
+                                  />
+                                  {selectedProposalFactor?.unit === "kg" && (
+                                    <select
+                                      aria-label={`Quantity unit for ${proposal.activityType ?? "activity"}`}
+                                      value={proposal.quantityInputUnit}
+                                      disabled={isConfirmingAi}
+                                      onChange={(event) => {
+                                        const converted = proposal.quantityInput.trim()
+                                          ? convertMassQuantity(
+                                              Number(proposal.quantityInput),
+                                              proposal.quantityInputUnit,
+                                              event.target.value,
+                                            )
+                                          : null;
+                                        updateAiProposal(proposal.draftId, {
+                                          quantityInputUnit: event.target.value,
+                                          ...(converted === null ? {} : { quantityInput: String(converted) }),
+                                          unitConversion: null,
+                                        });
+                                      }}
+                                      className={inputClassName}
+                                    >
+                                      <option value="g">g</option>
+                                      <option value="kg">kg</option>
+                                    </select>
+                                  )}
+                                </div>
                               </label>
                             </div>
+                            {proposal.factorMappingMessage && (
+                              <p className="mt-2 text-xs leading-5 text-amber-800">{proposal.factorMappingMessage}</p>
+                            )}
+                            {proposal.unitConversion && (
+                              <p className="mt-2 text-xs leading-5 text-emerald-800">
+                                Converted {proposal.unitConversion.originalQuantity} {proposal.unitConversion.originalUnit} to {proposal.unitConversion.convertedQuantity} {proposal.unitConversion.convertedUnit}.
+                              </p>
+                            )}
                             {!isReady && (
                               <p className="mt-2 text-xs leading-5 text-amber-800">
                                 {proposal.resolutionMessage ?? "Select a supported factor and enter a quantity in its displayed unit."}
@@ -744,6 +828,8 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                   if (!category) return;
                   setSelectedCategory(category);
                   setFactorId("");
+                  setAmount("");
+                  setAmountUnit("g");
                   setConfirmAdditionalEntry(false);
                 }}
                 className={inputClassName}
@@ -759,7 +845,10 @@ export default function ActivityTracker({ date, today, factors, activities, habi
               <select
                 value={factorId}
                 onChange={(event) => {
+                  const nextFactor = factors.find((factor) => factor.id === Number(event.target.value));
+                  setAmount("");
                   setFactorId(event.target.value);
+                  setAmountUnit(nextFactor?.unit === "kg" ? "g" : nextFactor?.unit ?? "g");
                   setConfirmAdditionalEntry(false);
                 }}
                 className={inputClassName}
@@ -800,17 +889,38 @@ export default function ActivityTracker({ date, today, factors, activities, habi
               </div>
             )}
             <label className="block text-sm font-medium text-zinc-700">
-              Quantity{selectedFactor ? ` (${selectedFactor.unit})` : ""}
-              <input
-                type="number"
-                min="0"
-                step="any"
-                inputMode="decimal"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                className={inputClassName}
-                required
-              />
+              Quantity{selectedFactor ? ` (${selectedFactor.unit === "kg" ? amountUnit : selectedFactor.unit})` : ""}
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputMode="decimal"
+                  value={amount}
+                  onChange={(event) => setAmount(event.target.value)}
+                  className={inputClassName}
+                  required
+                />
+                {selectedFactor?.unit === "kg" && (
+                  <select
+                    aria-label={`Quantity unit for ${selectedFactor.name}`}
+                    value={amountUnit}
+                    disabled={isSaving}
+                    onChange={(event) => {
+                      const nextUnit = event.target.value;
+                      const converted = amount.trim()
+                        ? convertMassQuantity(Number(amount), amountUnit, nextUnit)
+                        : null;
+                      setAmountUnit(nextUnit);
+                      if (converted !== null) setAmount(String(converted));
+                    }}
+                    className={inputClassName}
+                  >
+                    <option value="g">Grams (g)</option>
+                    <option value="kg">Kilograms (kg)</option>
+                  </select>
+                )}
+              </div>
             </label>
             {(error || message) && (
               <p role={error ? "alert" : "status"} className={`text-sm ${error ? "text-red-700" : "text-emerald-800"}`}>

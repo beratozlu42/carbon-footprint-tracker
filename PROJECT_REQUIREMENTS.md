@@ -195,7 +195,11 @@ user reviews and confirms or edits them. The normal deterministic
 calculation engine then uses stored emission factors.
 
 AI must not invent emission factors or present unsupported CO2e values
-as authoritative.
+as authoritative. For food descriptions without weights, it may suggest
+standard portion estimates or decompose a composite meal into plausible
+supported ingredients, but it must clearly label inferred ingredients and
+estimated quantities. Users must be able to review, edit, or remove each
+suggestion before it is saved.
 
 For possible food photo assistance: - Treat recognition as an uncertain
 suggestion. - Ask the user to confirm food and portion. - Explain that a

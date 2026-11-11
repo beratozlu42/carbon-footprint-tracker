@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { categoryLabel } from "@/components/dashboard/constants";
 import type { FocusCategory, UserPreferences } from "@/lib/user-preferences";
+import { updateProfile } from "@/services/dashboard/profile-actions";
 
 type Props = {
   initialFullName: string;
@@ -47,7 +47,6 @@ export default function ProfileForm({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const supabase = createClient();
   const initials = profile.fullName
     .trim()
     .split(/\s+/)
@@ -77,15 +76,6 @@ export default function ProfileForm({
     setMessage(null);
 
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        setError("Your session has expired. Please sign in again.");
-        return;
-      }
-
       const updatedValues: ProfileValues = {
         fullName: trimmedName,
         country: formValues.country.trim(),
@@ -94,30 +84,19 @@ export default function ProfileForm({
         avatarUrl: formValues.avatarUrl.trim(),
         preferences: formValues.preferences,
       };
-      const { error: updateError } = await supabase
-        .from("profiles")
-        .update({
-          full_name: updatedValues.fullName,
-          display_name: updatedValues.fullName,
-          country: updatedValues.country || null,
-          city: updatedValues.city || null,
-          yearly_goal_kg_co2e: yearlyGoal ? Number(yearlyGoal) : null,
-          avatar_url: updatedValues.avatarUrl || null,
-          check_in_frequency: updatedValues.preferences.checkInFrequency,
-          main_goal: updatedValues.preferences.mainGoal,
-          time_commitment: updatedValues.preferences.timeCommitment,
-          focus_categories: updatedValues.preferences.focusCategories,
-          recommendation_style: updatedValues.preferences.recommendationStyle,
-        })
-        .eq("id", user.id);
+      const { error: updateError } = await updateProfile({
+        ...updatedValues,
+        yearlyGoalKgCo2e: yearlyGoal ? Number(yearlyGoal) : null,
+      });
 
       if (updateError) {
-        setError("Could not update your profile. Please try again.");
-      } else {
-        setProfile(updatedValues);
-        setFormValues(updatedValues);
-        setMessage("Profile updated.");
+        setError(updateError);
+        return;
       }
+
+      setProfile(updatedValues);
+      setFormValues(updatedValues);
+      setMessage("Profile updated.");
     } catch {
       setError("Could not update your profile. Please try again.");
     } finally {

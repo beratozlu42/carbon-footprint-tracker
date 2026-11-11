@@ -36,7 +36,7 @@ export default function DashboardHeader({ user, displayName, avatarUrl }: Props)
   }, [isMenuOpen]);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-30 h-[4.5rem] isolate border-b border-zinc-200 bg-white/90 backdrop-blur">
+    <header className="fixed inset-x-0 top-0 z-30 h-[4.5rem] isolate border-zinc-200 border-b bg-white/60 backdrop-blur">
       <div className="px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="inline-block h-8 w-8 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600" />

@@ -1,35 +1,54 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import type { HomeUser } from "./types";
-import heroImg from "@/public/hero.png";
 
 type Props = {
   user: HomeUser;
 };
 
+const headingVerbs = [
+  { text: "Measure", color: "bg-amber-500" },
+  { text: "Understand", color: "bg-sky-500" },
+  { text: "Reduce", color: "bg-emerald-500" },
+];
+
 export default function HeroCopy({ user }: Props) {
+  const [verbIndex, setVerbIndex] = useState(0);
+  const headingVerb = headingVerbs[verbIndex];
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      setVerbIndex((current) => (current + 1) % headingVerbs.length);
+    }, 3_000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
+
   return (
-    <div className="mx-auto flex grid-2 gap-10 items-center max-w-6xl px-6 pt-16 pb-24 lg:pt-24 lg:pb-32 text-left">
-      <div className="">
-        <h1 className="mt-6 text-4xl md:text-6xl font-bold tracking-tight text-zinc-900 max-w-4xl">
-          Measure, understand, and reduce your{" "}
-          <span className="bg-gradient-to-r from-emerald-500 to-teal-600 bg-clip-text text-transparent">
-            personal carbon footprint.
-          </span>
+    <div className="mx-auto flex min-h-[calc(90svh-4rem)] max-w-6xl flex-col items-center px-6 pt-16 text-center sm:pt-[4.25rem]">
+      <div className="w-full">
+        <h1 className="mx-auto text-4xl font-extrabold leading-[1.08] tracking-tight text-black sm:text-5xl md:text-[5.25rem]">
+          <span key={headingVerb.text} className={`inline-block animation-fade-in px-6 text-white rounded-full ${headingVerb.color}`}>
+            {headingVerb.text}
+          </span>{" "}
+          your personal <span className="underline">carbon footprint</span>.
         </h1>
-        <p className="mt-6 text-lg text-zinc-600 max-w-2xl ">
+        <p className="mx-auto mt-10 max-w-2xl text-sm leading-[1.25] text-black sm:text-lg">
           Log your commute, meals, energy use, and travel. Get realistic CO₂e estimates,
           visualise your trends, and receive personalised reduction tips you can actually follow.
         </p>
-        <div className="mt-10 flex flex-wrap items-center gap-3">
+        <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
           <Link
             href={user ? "/dashboard" : "/login"}
-            className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 font-semibold shadow-lg shadow-emerald-600/20 transition"
+            className="rounded-[0.65rem] bg-emerald-600 px-6 py-3 text-md font-bold text-white transition hover:bg-emerald-700"
           >
-            {user ? "Continue to dashboard →" : "Create a free account"}
+            {user ? "Continue to dashboard" : "Create a free account"}
           </Link>
           <Link
             href="/calculator"
-            className="rounded-xl border border-zinc-300 bg-white/70 backdrop-blur px-6 py-3 font-medium text-zinc-800 hover:bg-white transition"
+            className="rounded-[0.65rem] border border-zinc-700 bg-white px-6 py-3 text-md font-bold text-black transition hover:bg-zinc-50"
           >
             Try the calculator
           </Link>
@@ -39,13 +58,6 @@ export default function HeroCopy({ user }: Props) {
             Signed in as <span className="font-medium">{user.email}</span>
           </p>
         )}
-      </div>
-      <div className="hidden lg:block">
-        <img
-          src={heroImg.src}
-          alt="Hero image"
-          className="mt-10 w-full max-w-lg rounded-xl lg:mt-0"
-        />
       </div>
     </div>
   );
