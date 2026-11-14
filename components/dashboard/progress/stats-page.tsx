@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -21,6 +24,14 @@ const categoryColors: Record<string, { bar: string; text: string }> = {
 
 const formatNumber = (value: number, maximumFractionDigits = 1) =>
   new Intl.NumberFormat("en", { maximumFractionDigits }).format(value);
+
+const statsTabs = [
+  { id: "overview", label: "Overview" },
+  { id: "categories", label: "Categories" },
+  { id: "activity", label: "Activity" },
+] as const;
+
+type StatsTab = (typeof statsTabs)[number]["id"];
 
 function WeeklyTrendChart({ data }: { data: StatsPageData }) {
   const width = 760;
@@ -187,12 +198,28 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
   const changePercent = latestWeekIsComplete && latestWeek && data.baselineTotalKgCo2e && data.baselineTotalKgCo2e > 0
     ? Math.round(((latestWeek.totalKgCo2e! - data.baselineTotalKgCo2e) / data.baselineTotalKgCo2e) * 100)
     : null;
+  const [activeTab, setActiveTab] = useState<StatsTab>("overview");
+  const tabPrefix = useId();
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % statsTabs.length;
+    if (event.key === "ArrowLeft") nextIndex = (currentIndex - 1 + statsTabs.length) % statsTabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = statsTabs.length - 1;
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    setActiveTab(statsTabs[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  }
 
   return (
     <main className="mx-auto min-w-0 max-w-7xl space-y-8 px-4 py-7 sm:px-6 lg:px-10 lg:py-10 animation-fade-in">
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Your impact, over time</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">Your impact, over time</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl">Progress at a glance</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-zinc-500">
             Activities and saved routines help you understand your estimated footprint, {data.displayName}.
@@ -206,6 +233,43 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
         </Link>
       </header>
 
+      <div className="space-y-6">
+        <div
+          role="tablist"
+          aria-label="Progress statistics"
+          className="grid grid-cols-3 gap-1 rounded-2xl bg-zinc-100 p-1 sm:inline-grid sm:min-w-[26rem]"
+        >
+          {statsTabs.map((tab, index) => (
+            <button
+              key={tab.id}
+              ref={(element) => { tabRefs.current[index] = element; }}
+              id={`${tabPrefix}-${tab.id}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              aria-controls={`${tabPrefix}-${tab.id}-panel`}
+              tabIndex={activeTab === tab.id ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`rounded-xl px-4 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+                activeTab === tab.id
+                  ? "bg-white text-emerald-900 shadow-sm"
+                  : "text-zinc-500 hover:bg-white/70 hover:text-zinc-800"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <section
+          id={`${tabPrefix}-overview-panel`}
+          role="tabpanel"
+          aria-labelledby={`${tabPrefix}-overview`}
+          tabIndex={0}
+          hidden={activeTab !== "overview"}
+          className="space-y-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
+        >
       <section className="relative overflow-hidden rounded-3xl bg-[#103c31] p-6 text-white shadow-[0_20px_60px_-35px_rgba(16,60,49,0.6)] sm:p-8 lg:p-9">
         <div className="pointer-events-none absolute -right-16 -top-24 h-72 w-72 rounded-full border border-white/10" />
         <div className="pointer-events-none absolute -right-2 -top-10 h-52 w-52 rounded-full border border-white/10" />
@@ -302,23 +366,41 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
-        <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-7">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">Where it comes from</p>
-              <h2 className="mt-2 text-xl font-semibold tracking-tight text-zinc-900">Your footprint by category</h2>
-              <p className="mt-1 text-sm text-zinc-500">See how your latest week compares with your starting point.</p>
-            </div>
-            <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
-              <Leaf size={20} strokeWidth={1.8} aria-hidden="true" />
-            </div>
-          </div>
-          <div className="mt-7">
-            <CategoryComparison data={data} />
-          </div>
         </section>
 
+        <section
+          id={`${tabPrefix}-categories-panel`}
+          role="tabpanel"
+          aria-labelledby={`${tabPrefix}-categories`}
+          tabIndex={0}
+          hidden={activeTab !== "categories"}
+          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
+        >
+          <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-400">Where it comes from</p>
+                <h2 className="mt-2 text-xl font-semibold tracking-tight text-zinc-900">Your footprint by category</h2>
+                <p className="mt-1 text-sm text-zinc-500">See how your latest week compares with your starting point.</p>
+              </div>
+              <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
+                <Leaf size={20} strokeWidth={1.8} aria-hidden="true" />
+              </div>
+            </div>
+            <div className="mt-7">
+              <CategoryComparison data={data} />
+            </div>
+          </section>
+        </section>
+
+        <section
+          id={`${tabPrefix}-activity-panel`}
+          role="tabpanel"
+          aria-labelledby={`${tabPrefix}-activity`}
+          tabIndex={0}
+          hidden={activeTab !== "activity"}
+          className="space-y-6 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
+        >
         <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-7">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -358,8 +440,6 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
               : `${data.trackedDayCount} days in the last 12 weeks have saved activity or routine-adjustment entries. Unlogged days remain uncounted; partial weeks are not scaled.`}
           </p>
         </section>
-      </div>
-
       <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -398,6 +478,8 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
           </ul>
         )}
       </section>
+        </section>
+      </div>
     </main>
   );
 }

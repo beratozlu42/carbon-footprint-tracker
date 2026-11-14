@@ -27,13 +27,13 @@ export default function HeroCopy({ user }: Props) {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-[calc(90svh-4rem)] max-w-6xl flex-col items-center px-6 pt-16 text-center sm:pt-[4.25rem]">
+    <div className="mx-auto flex min-h-[calc(90svh-4rem)] max-w-6xl flex-col items-center px-6 pt-16 text-center sm:pt-[10rem]">
       <div className="w-full">
         <h1 className="mx-auto text-4xl font-extrabold leading-[1.08] tracking-tight text-black sm:text-5xl md:text-[5.25rem]">
           <span key={headingVerb.text} className={`inline-block animation-fade-in px-6 text-white rounded-full ${headingVerb.color}`}>
             {headingVerb.text}
           </span>{" "}
-          your personal <span className="underline">carbon footprint</span>.
+          your personal <span className="underline text-emerald-600">carbon footprint</span>.
         </h1>
         <p className="mx-auto mt-10 max-w-2xl text-sm leading-[1.25] text-black sm:text-lg">
           Log your commute, meals, energy use, and travel. Get realistic CO₂e estimates,
