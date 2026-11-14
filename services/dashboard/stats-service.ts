@@ -1,5 +1,6 @@
 import { getUtcDateString } from "@/components/dashboard/check-in/check-in-utils";
 import type { ActivityRow, CategoryMap } from "@/components/dashboard/types";
+import { getFootprintBenchmark, type FootprintBenchmark } from "@/lib/carbon/footprint-benchmarks";
 import { habitOccursOnDate, type HabitFrequency } from "@/lib/carbon/habits";
 import { chooseCategoryRecommendation } from "@/lib/carbon/recommendations";
 import { getPreviousPeriodChangePct } from "@/lib/carbon/stats";
@@ -27,6 +28,7 @@ export type StatsPageData = {
   hasMissingRoutineFactors: boolean;
   previousPeriodChangePct: number | null;
   baselineTotalKgCo2e: number | null;
+  footprintBenchmark: FootprintBenchmark;
   baselineByCategory: CategoryMap;
   latestWeekByCategory: CategoryMap;
   recommendation: {
@@ -93,7 +95,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
   const [profileResponse, assessmentResponse] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name, recommendation_style, focus_categories")
+      .select("display_name, country, recommendation_style, focus_categories")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -310,6 +312,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
     baselineTotalKgCo2e: assessmentResponse.data
       ? Number(assessmentResponse.data.total_footprint_kg_co2e)
       : null,
+    footprintBenchmark: getFootprintBenchmark(profileResponse.data?.country),
     baselineByCategory,
     latestWeekByCategory,
     recommendation,

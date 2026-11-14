@@ -28,6 +28,7 @@ const formatNumber = (value: number, maximumFractionDigits = 1) =>
 const statsTabs = [
   { id: "overview", label: "Overview" },
   { id: "categories", label: "Categories" },
+  { id: "benchmark", label: "Benchmark" },
   { id: "activity", label: "Activity" },
 ] as const;
 
@@ -191,6 +192,147 @@ function CategoryComparison({ data }: { data: StatsPageData }) {
   );
 }
 
+function FootprintBenchmarkComparison({ data }: { data: StatsPageData }) {
+  const benchmark = data.footprintBenchmark;
+  const userWeeklyKgCo2e = data.baselineTotalKgCo2e;
+
+  if (userWeeklyKgCo2e === null) {
+    return (
+      <div className="rounded-2xl bg-zinc-50 p-6 text-center">
+        <p className="text-sm font-medium text-zinc-800">Set a starting estimate to compare your footprint.</p>
+        <Link href="/dashboard/wizard" className="mt-3 inline-flex text-sm font-semibold text-emerald-700 underline">
+          Complete your footprint estimate
+        </Link>
+      </div>
+    );
+  }
+
+  const averageWeeklyKgCo2e = benchmark.weeklyKgCo2ePerCapita;
+  const axisMax = Math.ceil((Math.max(userWeeklyKgCo2e, averageWeeklyKgCo2e, 1) * 1.15) / 10) * 10;
+  const chartWidth = 720;
+  const chartHeight = 142;
+  const padding = 28;
+  const axisY = 70;
+  const pointX = (value: number) => padding + ((chartWidth - padding * 2) * value) / axisMax;
+  const userX = pointX(userWeeklyKgCo2e);
+  const averageX = pointX(averageWeeklyKgCo2e);
+  const differencePct = Math.round(((userWeeklyKgCo2e - averageWeeklyKgCo2e) / averageWeeklyKgCo2e) * 100);
+  const comparison = Math.abs(differencePct) <= 5
+    ? "Your estimate is close to this reference average."
+    : `Your estimate is ${Math.abs(differencePct)}% ${differencePct > 0 ? "above" : "below"} this reference average.`;
+  const chartLabel = `Weekly starting estimate: ${formatNumber(userWeeklyKgCo2e)} kg CO2e. ${benchmark.location} average: ${formatNumber(averageWeeklyKgCo2e)} kg CO2e per week.`;
+
+  return (
+    <section className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-7">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">A reference point</p>
+          <h2 className="mt-2 text-xl font-semibold tracking-tight text-zinc-900">Your estimate vs. average</h2>
+          <p className="mt-1 text-sm leading-6 text-zinc-500">
+            Compare your weekly starting estimate with the per-person average for {benchmark.location}.
+          </p>
+        </div>
+        <div className="rounded-2xl bg-emerald-50 px-4 py-3 text-right">
+          <p className="text-xs font-medium text-emerald-800">Reference year</p>
+          <p className="mt-1 text-lg font-semibold tabular-nums text-emerald-950">{benchmark.referenceYear}</p>
+        </div>
+      </div>
+
+      {benchmark.fallbackReason && (
+        <p className="mt-5 rounded-xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+          {benchmark.fallbackReason === "missing_country"
+            ? "No country is saved in your profile, so this uses the global average."
+            : "A country average is not available for your profile location, so this uses the global average."}
+        </p>
+      )}
+
+      <div className="mt-7 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl bg-sky-50 p-4">
+          <p className="text-xs font-medium text-sky-800">Your starting estimate</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-sky-950">
+            {formatNumber(userWeeklyKgCo2e)} <span className="text-sm font-medium">kg CO₂e/week</span>
+          </p>
+        </div>
+        <div className="rounded-2xl bg-emerald-50 p-4">
+          <p className="text-xs font-medium text-emerald-800">{benchmark.location} average</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-950">
+            {formatNumber(averageWeeklyKgCo2e)} <span className="text-sm font-medium">kg CO₂e/week</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-7">
+        <div className="mb-2 flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-zinc-600">
+          <span className="inline-flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
+            You
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <span className="h-4 border-l-2 border-dashed border-emerald-600" />
+            {benchmark.location} average
+          </span>
+        </div>
+        <svg
+          className="h-auto w-full"
+          viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+          role="img"
+          aria-label={chartLabel}
+        >
+          <line
+            x1={padding}
+            x2={chartWidth - padding}
+            y1={axisY}
+            y2={axisY}
+            stroke="#e4e4e7"
+            strokeWidth="8"
+            strokeLinecap="round"
+          />
+          <line
+            x1={averageX}
+            x2={averageX}
+            y1="35"
+            y2="104"
+            stroke="#059669"
+            strokeWidth="3"
+            strokeDasharray="5 5"
+          />
+          <circle cx={userX} cy={axisY} r="9" fill="#0284c7" stroke="white" strokeWidth="3">
+            <title>{`Your estimate: ${formatNumber(userWeeklyKgCo2e)} kg CO₂e per week`}</title>
+          </circle>
+          {[0, axisMax].map((value) => (
+            <text
+              key={value}
+              x={pointX(value)}
+              y="132"
+              textAnchor={value === 0 ? "start" : "end"}
+              fill="#71717a"
+              fontSize="12"
+            >
+              {formatNumber(value, 0)} kg/week
+            </text>
+          ))}
+        </svg>
+      </div>
+
+      <p className="mt-3 rounded-2xl bg-zinc-50 p-4 text-sm leading-6 text-zinc-700">{comparison}</p>
+      <p className="mt-4 text-xs leading-5 text-zinc-500">
+        Your estimate covers selected personal activities; the reference is an economy-wide consumption average per person. Use it as context, not a like-for-like rating. The weekly reference is the annual per-person figure divided by 52.
+        {benchmark.basis === "global" && benchmark.globalCountriesIncluded && benchmark.globalPopulationCoverage && (
+          <> The global estimate is population-weighted from {benchmark.globalCountriesIncluded} country values covering about {formatNumber(benchmark.globalPopulationCoverage / 1_000_000_000)} billion people.</>
+        )}
+      </p>
+      <a
+        href={benchmark.source.url}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-4 inline-flex text-xs font-semibold text-emerald-800 underline decoration-emerald-300 underline-offset-2 hover:text-emerald-950"
+      >
+        Source: {benchmark.source.label}
+      </a>
+    </section>
+  );
+}
+
 export default function StatsPageContent({ data }: { data: StatsPageData }) {
   const loggedWeeks = data.weeks.filter((week) => week.totalKgCo2e !== null);
   const latestWeek = [...loggedWeeks].reverse()[0];
@@ -237,7 +379,7 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
         <div
           role="tablist"
           aria-label="Progress statistics"
-          className="grid grid-cols-3 gap-1 rounded-2xl bg-zinc-100 p-1 sm:inline-grid sm:min-w-[26rem]"
+          className="grid grid-cols-2 gap-1 rounded-2xl bg-zinc-100 p-1 md:inline-grid md:min-w-[38rem] md:grid-cols-4"
         >
           {statsTabs.map((tab, index) => (
             <button
@@ -251,7 +393,7 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
               tabIndex={activeTab === tab.id ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
               onKeyDown={(event) => handleTabKeyDown(event, index)}
-              className={`rounded-xl px-4 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+              className={`whitespace-nowrap rounded-xl px-3 py-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 md:px-4 ${
                 activeTab === tab.id
                   ? "bg-white text-emerald-900 shadow-sm"
                   : "text-zinc-500 hover:bg-white/70 hover:text-zinc-800"
@@ -391,6 +533,17 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
               <CategoryComparison data={data} />
             </div>
           </section>
+        </section>
+
+        <section
+          id={`${tabPrefix}-benchmark-panel`}
+          role="tabpanel"
+          aria-labelledby={`${tabPrefix}-benchmark`}
+          tabIndex={0}
+          hidden={activeTab !== "benchmark"}
+          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-700"
+        >
+          <FootprintBenchmarkComparison data={data} />
         </section>
 
         <section
