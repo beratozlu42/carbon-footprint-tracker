@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Sparkles, X } from "lucide-react";
 import { categoryLabel } from "@/components/dashboard/constants";
 import type { ResolvedActivityProposal } from "@/lib/ai/activity-extraction";
 import { canConfirmReviewActivities, isReviewActivityReady } from "@/lib/ai/activity-review";
@@ -106,6 +107,7 @@ export default function ActivityTracker({ date, today, factors, activities, habi
     [factors],
   );
   const [editing, setEditing] = useState<Activity | null>(null);
+  const aiDialogRef = useRef<HTMLDialogElement>(null);
   const [selectedCategory, setSelectedCategory] = useState(availableCategories[0] ?? "transport");
   const [factorId, setFactorId] = useState("");
   const [amount, setAmount] = useState("");
@@ -122,9 +124,18 @@ export default function ActivityTracker({ date, today, factors, activities, habi
   const [isExtracting, setIsExtracting] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiMessage, setAiMessage] = useState<string | null>(null);
+  const [aiSavedMessage, setAiSavedMessage] = useState<string | null>(null);
   const [aiProposals, setAiProposals] = useState<AiProposal[]>([]);
   const [confirmAiRoutineAddition, setConfirmAiRoutineAddition] = useState(false);
   const [isConfirmingAi, setIsConfirmingAi] = useState(false);
+
+  useEffect(() => {
+    const dialog = aiDialogRef.current;
+    if (!dialog) return;
+
+    if (isAiOpen && !dialog.open) dialog.showModal();
+    if (!isAiOpen && dialog.open) dialog.close();
+  }, [isAiOpen]);
 
   const categoryFactors = factors.filter((factor) => factor.category === selectedCategory);
   const selectedFactor = factors.find((factor) => factor.id === Number(factorId));
@@ -254,6 +265,7 @@ export default function ActivityTracker({ date, today, factors, activities, habi
     setIsExtracting(true);
     setAiError(null);
     setAiMessage(null);
+    setAiSavedMessage(null);
     setAiProposals([]);
     setConfirmAiRoutineAddition(false);
     setAcknowledgedGoogleProcessing(false);
@@ -350,7 +362,11 @@ export default function ActivityTracker({ date, today, factors, activities, habi
 
       setAiProposals([]);
       setConfirmAiRoutineAddition(false);
-      setAiMessage(`${savedCount} ${savedCount === 1 ? "activity was" : "activities were"} saved using the selected emission factors.`);
+      setAiMessage(null);
+      setAiDescription("");
+      setAcknowledgedGoogleProcessing(false);
+      setIsAiOpen(false);
+      setAiSavedMessage(`${savedCount} ${savedCount === 1 ? "activity was" : "activities were"} saved using the selected emission factors.`);
       router.refresh();
     } catch (caughtError) {
       if (savedCount > 0) {
@@ -547,16 +563,63 @@ export default function ActivityTracker({ date, today, factors, activities, habi
               </div>
               <button
                 type="button"
-                aria-expanded={isAiOpen}
-                onClick={() => setIsAiOpen((open) => !open)}
-                className="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-semibold text-emerald-800 hover:bg-emerald-100"
+                aria-haspopup="dialog"
+                aria-controls="ai-activity-dialog"
+                onClick={() => {
+                  setAiSavedMessage(null);
+                  setIsAiOpen(true);
+                }}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
               >
-                {isAiOpen ? "Close AI input" : "Use AI input"}
+                <Sparkles size={16} aria-hidden="true" />
+                Describe activities
               </button>
             </div>
+          </div>
+          {aiSavedMessage && (
+            <p role="status" className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+              {aiSavedMessage}
+            </p>
+          )}
 
-            {isAiOpen && (
-              <div className="mt-4 space-y-4">
+          <dialog
+            ref={aiDialogRef}
+            id="ai-activity-dialog"
+            aria-labelledby="ai-activity-title"
+            aria-describedby="ai-activity-description-help"
+            onClose={() => setIsAiOpen(false)}
+            onCancel={(event) => {
+              if (isConfirmingAi) event.preventDefault();
+            }}
+            onClick={(event) => {
+              if (event.target === event.currentTarget && !isConfirmingAi) {
+                setIsAiOpen(false);
+              }
+            }}
+            className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl overflow-hidden rounded-3xl border-0 bg-white p-0 text-zinc-900 shadow-2xl backdrop:bg-zinc-950/60 backdrop:backdrop-blur-sm"
+          >
+            <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 sm:p-7">
+              <div className="mb-5 flex items-start justify-between gap-4 border-b border-zinc-100 pb-5">
+                <div>
+                  <h2 id="ai-activity-title" className="text-xl font-semibold tracking-tight text-zinc-900">
+                    Describe activities with AI
+                  </h2>
+                  <p id="ai-activity-description-help" className="mt-1 text-sm text-zinc-500">
+                    Describe what you did, then review and confirm the suggested activities.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close AI activity window"
+                  disabled={isConfirmingAi}
+                  onClick={() => setIsAiOpen(false)}
+                  className="grid size-9 shrink-0 place-items-center rounded-lg text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <X size={20} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
                 <form onSubmit={analyzeDescription} className="space-y-3">
                   <label htmlFor="ai-activity-description" className="block text-sm font-medium text-zinc-700">
                     Describe what you did
@@ -810,8 +873,8 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                   </div>
                 )}
               </div>
-            )}
-          </div>
+            </div>
+          </dialog>
           <h2 className="text-xl font-semibold text-zinc-900">
             {editing ? "Edit activity" : "Add activity"}
           </h2>

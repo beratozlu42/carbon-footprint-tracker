@@ -1,6 +1,7 @@
 import { getHomePageUser } from "@/services/home/home-service";
 import {
   HeroCopy,
+  ImpactPhotoSection,
   ReasonSection,
   HowItWorksSection,
   Navbar,
@@ -15,6 +16,7 @@ export default async function Home() {
         <Navbar user={user} />
         <HeroCopy user={user} />
       </section>
+      <ImpactPhotoSection />
       <ReasonSection />
       <HowItWorksSection />
     </>

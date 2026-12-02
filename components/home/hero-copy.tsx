@@ -27,8 +27,8 @@ export default function HeroCopy({ user }: Props) {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-[calc(90svh-4rem)] max-w-6xl flex-col items-center px-6 pt-16 text-center sm:pt-[10rem]">
-      <div className="w-full">
+    <div className="mx-auto flex min-h-[calc(90svh-4rem)] bg-[#f4f9f9] flex-col items-center px-6 pt-16 text-center sm:pt-[10rem]">
+      <div className="max-w-6xl">
         <h1 className="mx-auto text-4xl font-extrabold leading-[1.08] tracking-tight text-black sm:text-5xl md:text-[5.25rem]">
           <span key={headingVerb.text} className={`inline-block animation-fade-in px-6 text-white rounded-full ${headingVerb.color}`}>
             {headingVerb.text}

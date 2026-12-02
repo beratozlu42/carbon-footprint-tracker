@@ -22,8 +22,8 @@ export default function CategoryBreakdown({
   const categoryEntries = Object.entries(categories).sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5">
-      <h2 className="text-sm font-semibold text-zinc-900 mb-4">
+    <div className="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:p-6">
+      <h2 className="mb-5 text-base font-semibold tracking-tight text-zinc-900">
         {isAssessment ? "Initial footprint by category" : "This month by category"}
       </h2>
       {categoryEntries.length === 0 ? (

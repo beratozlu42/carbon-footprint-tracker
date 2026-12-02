@@ -22,10 +22,10 @@ export default function WizardResult({ answers, factors }: Props) {
 
   return (
     <section className={`rounded-2xl border p-6 shadow-sm sm:p-8 ${tone}`}>
-      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-200">
+      <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-800">
         Estimated result
       </p>
-      <h2 className="mt-3 text-2xl font-semibold text-zinc-200">Your estimate</h2>
+      <h2 className="mt-3 text-2xl font-semibold text-zinc-800">Your estimate</h2>
       <p className="mt-5 text-5xl font-bold tracking-tight">{total.toFixed(1)} <span className="text-base font-medium">kg CO₂e/week</span></p>
       <div className="mt-8 border-t border-current/20 pt-6">
         <h3 className="text-sm font-semibold">Selected activities</h3>

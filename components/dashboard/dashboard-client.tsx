@@ -1,41 +1,45 @@
 import { DashboardStats, CategoryBreakdown, RecentActivity } from "./index";
 import type { DashboardProps } from "./types";
 import Link from "next/link";
+import { Plus } from "lucide-react";
 
 export default function DashboardClient(props: DashboardProps) {
   const { displayName, yearlyGoalKgCo2e, monthTotalKgCo2e, assessmentTotalKgCo2e, assessmentDate, byCategory, assessmentByCategory, recentLogs, wizardCompleted, focusCategories } = props;
 
   return (
-    <main className="min-w-0 space-y-10 px-4 py-6 sm:px-6 lg:px-8 lg:py-12 animation-fade-in">
+    <main className="min-w-0 px-4 py-6 animation-fade-in sm:px-6 lg:px-8 lg:py-10">
       {wizardCompleted ? (
-        <div className="space-y-6 lg:space-y-10">
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">Overview</p>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
-              Welcome back, {displayName ?? "there"}!
-            </h1>
-          </div>
-
-          <div className="w-full m-auto mb-6 flex flex-wrap items-center gap-3">
+        <div className="space-y-8">
+          <div className="flex flex-col gap-5 rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-7">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+                Your overview
+              </p>
+              <h1 className="mt-2 text-3xl font-bold tracking-tight text-zinc-900 sm:text-4xl">
+                Welcome back, {displayName ?? "there"}
+              </h1>
+              <p className="mt-2 text-sm leading-6 text-zinc-500">
+                A clear look at your footprint and the activities you&apos;ve logged.
+              </p>
+            </div>
             <Link
               href="/dashboard/check-in"
-              className="inline-flex rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
-              Add or edit today’s activities
+              <Plus size={18} aria-hidden="true" />
+              Log an activity
             </Link>
           </div>
 
-          {/** Dashboard stats including monthly total, yearly goal, category count, and assessment details */}
           <DashboardStats
             monthTotalKgCo2e={monthTotalKgCo2e}
             yearlyGoalKgCo2e={yearlyGoalKgCo2e}
             categoryCount={Object.keys(byCategory).length}
             assessmentTotalKgCo2e={assessmentTotalKgCo2e}
             assessmentDate={assessmentDate}
-            assessmentByCategory={assessmentByCategory}
-          />  
+          />
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <CategoryBreakdown byCategory={byCategory} assessmentByCategory={assessmentByCategory} focusCategories={focusCategories} />
             <RecentActivity recentLogs={recentLogs} />
           </div>
