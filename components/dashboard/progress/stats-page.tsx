@@ -488,23 +488,50 @@ export default function StatsPageContent({ data }: { data: StatsPageData }) {
         </p>
       )}
 
-      {data.recommendation && (
+      {data.recommendations.length > 0 && (
         <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">A place to explore</p>
-          <h2 className="mt-2 font-semibold text-zinc-900">
-            {categoryLabel[data.recommendation.category] ?? data.recommendation.category} is a notable category in your latest recorded week
-            {data.recommendation.isFocusCategory ? " and one of your focus areas" : ""}
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-zinc-700">
-            {data.recommendation.style === "weekly_challenges"
-              ? `This week, review one recorded ${categoryLabel[data.recommendation.category]?.toLowerCase() ?? data.recommendation.category} entry and check its quantity and factor source. This is a reflection prompt, not a promised reduction.`
-              : data.recommendation.style === "detailed"
-                ? `This category contributes ${formatNumber(data.recommendation.amount)} kg CO₂e to the latest week's estimate. The amount is based on saved entries and routine assumptions; reviewing those inputs may help you understand the estimate, but no reduction is guaranteed.`
-                : `It contributes ${formatNumber(data.recommendation.amount)} kg CO₂e to the latest week's estimate. Reviewing a recorded entry may help you understand the inputs; no reduction is guaranteed.`}
+          <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+            Based on your activity
           </p>
-          <Link href="/dashboard/check-in" className="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline">
-            Review activities
-          </Link>
+          <h2 className="mt-2 font-semibold text-zinc-900">Suggestions to explore</h2>
+          <p className="mt-1 text-sm leading-6 text-zinc-600">
+            These suggestions use estimated emissions and are not guaranteed reductions.
+          </p>
+          <ol className="mt-4 space-y-3">
+            {data.recommendations.map((recommendation) => (
+              <li
+                key={recommendation.id}
+                className="rounded-xl border border-emerald-100 bg-white p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-semibold text-zinc-900">{recommendation.title}</h3>
+                  {recommendation.relatedCategory && (
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">
+                      {categoryLabel[recommendation.relatedCategory] ??
+                        recommendation.relatedCategory}
+                    </span>
+                  )}
+                  {recommendation.relatedActivityType && (
+                    <span className="text-xs text-zinc-500">
+                      {recommendation.relatedActivityType}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-2 text-sm leading-6 text-zinc-700">
+                  {recommendation.description}
+                </p>
+                <p className="mt-2 text-xs leading-5 text-zinc-500">
+                  Why this was suggested: {recommendation.reason}
+                </p>
+                <Link
+                  href={recommendation.actionHref}
+                  className="mt-3 inline-flex text-sm font-semibold text-emerald-800 underline"
+                >
+                  {recommendation.actionLabel}
+                </Link>
+              </li>
+            ))}
+          </ol>
         </section>
       )}
 

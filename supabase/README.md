@@ -71,9 +71,21 @@ check-in estimates for that week to avoid double counting.
 
 The yearly goal is managed in Profile settings. Dashboard monthly progress uses one twelfth
 of that target and compares it with saved activity logs only; recurring forecasts are shown
-separately in Progress. Category prompts are based on the latest recorded week and honor
-the user's selected focus categories and recommendation style. They are explanatory prompts,
-not guaranteed reduction advice.
+separately in Progress. Progress recommendations are computed from the latest recorded week's
+existing activity emissions and saved routine estimates; no recommendation rows are stored.
+Emission suggestions are limited to the largest activity in the highest-emitting category:
+car travel, beef, home energy, and shopping have specific rules. A selected focus category
+breaks ties between categories with equal emissions, and recommendation style `none` hides
+the suggestions. Routine setup suggestions require at least three matching manual activity
+entries in the last 30 days without a corresponding routine active today; habit-generated
+entries and daily/weekly check-in summaries do not count toward this threshold. When several
+activity types meet that condition, Progress shows one combined routine suggestion.
+
+The rules are deterministic and use saved emissions rather than calculating potential savings.
+Suggestions may change as activity data or preferences change, and they do not promise a
+reduction. The separate `goals` table is not currently used by the application; the profile
+yearly target is not mixed with weekly recommendation totals. Travel-specific reduction rules
+and other activity types do not yet have tailored recommendations.
 
 ## Optional Gemini activity input
 

@@ -18,6 +18,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Carbon Footprint Calculator",
   description: "Personal carbon footprint tracking and reduction recommendation system",
+  icons: {
+    icon: {
+      url: "/logo/logo.png",
+    },
+  }
 };
 
 export default async function RootLayout({

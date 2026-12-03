@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
+import logo from "../../public/logo/logo.png";
 
 type Props = {
   user: { id: string; email: string };
@@ -37,13 +38,10 @@ export default function DashboardHeader({ user, displayName, avatarUrl }: Props)
 
   return (
     <header className="fixed inset-x-0 top-0 z-30 h-[4.5rem] isolate border-zinc-200 border-b bg-white/60 backdrop-blur">
-      <div className="px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="inline-block h-8 w-8 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600" />
-          <div>
-            <p className="text-sm font-semibold text-zinc-900">Carbon Footprint Tracker</p>
-            <p className="text-xs text-zinc-500">Your carbon dashboard</p>
-          </div>
+      <div className="flex h-full items-center justify-between">
+        <div className="flex px-6 items-center gap-2 border-r border-zinc-200 w-60">
+            <img src={logo.src} className="h-16 w-16" alt="Carbon Footprint Tracker" />
+            <span className="text-sm font-bold tracking-tight text-gray-700">User Dashboard</span>
         </div>
         <div className="flex items-center gap-3">
           <p className="text-sm font-semibold text-zinc-900">Hi, {displayName ?? "there"}</p>

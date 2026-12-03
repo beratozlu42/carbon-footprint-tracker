@@ -2,7 +2,11 @@ import { getUtcDateString } from "@/components/dashboard/check-in/check-in-utils
 import type { ActivityRow, CategoryMap } from "@/components/dashboard/types";
 import { getFootprintBenchmark, type FootprintBenchmark } from "@/lib/carbon/footprint-benchmarks";
 import { habitOccursOnDate, type HabitFrequency } from "@/lib/carbon/habits";
-import { chooseCategoryRecommendation } from "@/lib/carbon/recommendations";
+import {
+  getRecommendations,
+  type Recommendation,
+  type RecommendationActivityMap,
+} from "@/lib/carbon/recommendations";
 import { getPreviousPeriodChangePct } from "@/lib/carbon/stats";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,12 +35,7 @@ export type StatsPageData = {
   footprintBenchmark: FootprintBenchmark;
   baselineByCategory: CategoryMap;
   latestWeekByCategory: CategoryMap;
-  recommendation: {
-    category: string;
-    amount: number;
-    style: "quick_tips" | "detailed" | "weekly_challenges";
-    isFocusCategory: boolean;
-  } | null;
+  recommendations: Recommendation[];
   recentLogs: ActivityRow[];
 };
 
@@ -52,6 +51,7 @@ type StatsActivityRow = ActivityRow & {
 type WeeklyLegacyTotals = {
   total: number;
   categories: CategoryMap;
+  activityEmissionsByCategory: RecommendationActivityMap;
 };
 
 function dateString(date: Date): string {
@@ -72,6 +72,40 @@ function addToCategoryMap(map: Map<string, CategoryMap>, key: string, category: 
   const categories = map.get(key) ?? {};
   categories[category] = (categories[category] ?? 0) + amount;
   map.set(key, categories);
+}
+
+function addActivityToMap(
+  map: RecommendationActivityMap,
+  category: string,
+  label: string,
+  amount: number,
+) {
+  const activities = map[category] ?? {};
+  activities[label] = (activities[label] ?? 0) + amount;
+  map[category] = activities;
+}
+
+function addActivityByDate(
+  map: Map<string, RecommendationActivityMap>,
+  date: string,
+  category: string,
+  label: string,
+  amount: number,
+) {
+  const activities = map.get(date) ?? {};
+  addActivityToMap(activities, category, label, amount);
+  map.set(date, activities);
+}
+
+function addActivityTotals(
+  target: RecommendationActivityMap,
+  source: RecommendationActivityMap,
+) {
+  for (const [category, activities] of Object.entries(source)) {
+    for (const [label, amount] of Object.entries(activities)) {
+      addActivityToMap(target, category, label, amount);
+    }
+  }
 }
 
 function sumForDates(values: Map<string, number>, dates: string[]): number {
@@ -126,7 +160,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
       : Promise.resolve({ data: [], error: null }),
     supabase
       .from("habits")
-      .select("id, category, amount, frequency, active_days, effective_from, effective_to, factor_kg_co2e")
+      .select("id, category, label, factor_name, amount, frequency, active_days, effective_from, effective_to, factor_kg_co2e")
       .eq("user_id", user.id)
       .lte("effective_from", todayString)
       .or(`effective_to.is.null,effective_to.gte.${firstWeekDate}`),
@@ -152,6 +186,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
   const logs = (logsResponse.data ?? []) as StatsActivityRow[];
   const dailyManualTotals = new Map<string, number>();
   const dailyManualCategories = new Map<string, CategoryMap>();
+  const dailyManualActivities = new Map<string, RecommendationActivityMap>();
   const weeklyLegacyTotals = new Map<string, WeeklyLegacyTotals>();
   const routineAdjustmentLogs = new Map<string, StatsActivityRow>();
   const trackedDatesByWeek = new Map<string, Set<string>>();
@@ -165,9 +200,14 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
     trackedDatesByWeek.set(weekStart, trackedDates);
 
     if (log.notes?.startsWith("Weekly check-in:")) {
-      const current = weeklyLegacyTotals.get(weekStart) ?? { total: 0, categories: {} };
+      const current = weeklyLegacyTotals.get(weekStart) ?? {
+        total: 0,
+        categories: {},
+        activityEmissionsByCategory: {},
+      };
       current.total += amount;
       current.categories[log.category] = (current.categories[log.category] ?? 0) + amount;
+      addActivityToMap(current.activityEmissionsByCategory, log.category, log.label, amount);
       weeklyLegacyTotals.set(weekStart, current);
       continue;
     }
@@ -180,10 +220,12 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
 
     dailyManualTotals.set(log.log_date, (dailyManualTotals.get(log.log_date) ?? 0) + amount);
     addToCategoryMap(dailyManualCategories, log.log_date, log.category, amount);
+    addActivityByDate(dailyManualActivities, log.log_date, log.category, log.label, amount);
   }
 
   const routineTotals = new Map<string, number>();
   const routineCategories = new Map<string, CategoryMap>();
+  const routineActivities = new Map<string, RecommendationActivityMap>();
   let hasMissingRoutineFactors = false;
   const dateCount = Math.floor((today.getTime() - firstWeek.getTime()) / DAY_MS) + 1;
   const allDates = Array.from({ length: dateCount }, (_, index) => {
@@ -213,6 +255,8 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
 
       routineTotals.set(date, (routineTotals.get(date) ?? 0) + emissions);
       addToCategoryMap(routineCategories, date, habit.category, emissions);
+      const activityLabel = habit.factor_name ?? habit.label;
+      addActivityByDate(routineActivities, date, habit.category, activityLabel, emissions);
     }
   }
 
@@ -254,6 +298,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
 
   const latestLoggedWeek = [...weeks].reverse().find((week) => week.totalKgCo2e !== null);
   const latestWeekByCategory: CategoryMap = {};
+  const latestWeekActivityEmissions: RecommendationActivityMap = {};
   let manualTotalKgCo2e = 0;
   let routineTotalKgCo2e = 0;
   for (const week of weeks) {
@@ -276,12 +321,16 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
         for (const [category, amount] of Object.entries(dailyManualCategories.get(date) ?? {})) {
           latestWeekByCategory[category] = (latestWeekByCategory[category] ?? 0) + amount;
         }
+        addActivityTotals(latestWeekActivityEmissions, dailyManualActivities.get(date) ?? {});
         for (const [category, amount] of Object.entries(routineCategories.get(date) ?? {})) {
           latestWeekByCategory[category] = (latestWeekByCategory[category] ?? 0) + amount;
         }
+        addActivityTotals(latestWeekActivityEmissions, routineActivities.get(date) ?? {});
       }
     } else {
-      Object.assign(latestWeekByCategory, weeklyLegacyTotals.get(latestLoggedWeek.startDate)?.categories);
+      const legacy = weeklyLegacyTotals.get(latestLoggedWeek.startDate);
+      Object.assign(latestWeekByCategory, legacy?.categories);
+      addActivityTotals(latestWeekActivityEmissions, legacy?.activityEmissionsByCategory ?? {});
     }
   }
 
@@ -292,11 +341,27 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
           ["transport", "energy", "food", "travel", "shopping"].includes(category),
       )
     : [];
-  const recommendation = chooseCategoryRecommendation(
-    latestWeekByCategory,
+  const recommendations = getRecommendations({
+    categoryTotals: latestWeekByCategory,
+    activityEmissionsByCategory: latestWeekActivityEmissions,
+    manualActivities: logs.map((log) => ({
+      category: log.category,
+      label: log.label,
+      logDate: log.log_date,
+      habitId: log.habit_id,
+      notes: log.notes,
+    })),
+    habits: (habitsResponse.data ?? []).map((habit) => ({
+      category: habit.category,
+      label: habit.label,
+      factorName: habit.factor_name,
+      effectiveFrom: habit.effective_from,
+      effectiveTo: habit.effective_to,
+    })),
     focusCategories,
-    profileResponse.data?.recommendation_style ?? null,
-  );
+    style: profileResponse.data?.recommendation_style ?? null,
+    today: todayString,
+  });
   const previousPeriodChangePct = getPreviousPeriodChangePct(weeks);
   const totalKgCo2e = weeks.reduce((total, week) => total + (week.totalKgCo2e ?? 0), 0);
 
@@ -315,7 +380,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
     footprintBenchmark: getFootprintBenchmark(profileResponse.data?.country),
     baselineByCategory,
     latestWeekByCategory,
-    recommendation,
+    recommendations,
     recentLogs: logs.filter((log) => !log.habit_id).slice(0, 8),
   };
 }

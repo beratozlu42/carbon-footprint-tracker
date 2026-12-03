@@ -1,4 +1,5 @@
 import Link from "next/link";
+import logo from "../../public/logo/logo.png";
 
 export type GlobalUser = {
   id?: string;
@@ -12,12 +13,9 @@ type Props = {
 export default function Navbar({ user }: Props) {
   return (
     <header className="border-b border-zinc-200 bg-white/80 backdrop-blur sticky top-0 z-40">
-      <div className="mx-auto max-w-6xl px-6 py-4 flex items-center justify-between">
+      <div className="mx-auto max-w-6xl px-6 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
-          <span className="h-7 w-7 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 shadow-sm" />
-          <span className="font-semibold text-zinc-900 tracking-tight">
-            Carbon Footprint Tracker
-          </span>
+          <img src={logo.src} className="h-24 w-24" alt="Carbon Footprint Tracker" />
         </Link>
         <nav className="flex items-center gap-2">
           <Link
