@@ -22,13 +22,21 @@ export default function DashboardClient(props: DashboardProps) {
                 A clear look at your footprint and the activities you&apos;ve logged.
               </p>
             </div>
-            <Link
-              href="/dashboard/check-in"
-              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            >
-              <Plus size={18} aria-hidden="true" />
-              Log an activity
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                href="/dashboard/energy"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-emerald-700 px-5 py-3 text-sm font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                Update Home Energy
+              </Link>
+              <Link
+                href="/dashboard/check-in"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                <Plus size={18} aria-hidden="true" />
+                Log an activity
+              </Link>
+            </div>
           </div>
 
           <DashboardStats

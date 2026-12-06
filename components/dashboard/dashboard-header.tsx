@@ -39,11 +39,11 @@ export default function DashboardHeader({ user, displayName, avatarUrl }: Props)
   return (
     <header className="fixed inset-x-0 top-0 z-30 h-[4.5rem] isolate border-zinc-200 border-b bg-white/60 backdrop-blur">
       <div className="flex h-full items-center justify-between">
-        <div className="flex px-6 items-center gap-2 border-r border-zinc-200 w-60">
+        <div className="flex px-6 items-center gap-2 w-30 lg:w-60">
             <img src={logo.src} className="h-16 w-16" alt="Carbon Footprint Tracker" />
-            <span className="text-sm font-bold tracking-tight text-gray-700">User Dashboard</span>
+            <span className="text-sm font-bold tracking-tight text-gray-700 hidden lg:block">User Dashboard</span>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 pr-3 lg:pr-10">
           <p className="text-sm font-semibold text-zinc-900">Hi, {displayName ?? "there"}</p>
           <div ref={menuRef} className="relative">
             <button

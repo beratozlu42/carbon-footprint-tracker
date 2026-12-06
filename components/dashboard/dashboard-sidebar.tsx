@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, ChartNoAxesCombined, House, LayoutDashboard, ListChecks, Repeat2, UserRound } from "lucide-react";
+import { ArrowUpRight, ChartNoAxesCombined, House, LayoutDashboard, ListChecks, Repeat2, UserRound, Zap } from "lucide-react";
 
 const navigationItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/dashboard/stats", label: "Progress", icon: ChartNoAxesCombined },
   { href: "/dashboard/check-in", label: "Activities", icon: ListChecks },
+  { href: "/dashboard/energy", label: "Home Energy", icon: Zap },
   { href: "/dashboard/habits", label: "Habits", icon: Repeat2 },
   { href: "/dashboard/profile", label: "Profile", icon: UserRound },
 ];

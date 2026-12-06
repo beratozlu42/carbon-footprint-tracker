@@ -69,9 +69,20 @@ The progress view does not scale incomplete weeks. In a week that contains new d
 activity entries or routine adjustments, those entries take precedence over older weekly
 check-in estimates for that week to avoid double counting.
 
+## Period-based Home Energy
+
+Migration `00014_home_energy_periods.sql` stores one household electricity/heating reading
+for a completed week or month, along with household size and emission-factor snapshots.
+The tracker attributes an equal share to the signed-in user, distributes that share evenly
+over the selected historical dates, and uses the resulting daily rate from the save date
+until a newer reading is saved. It derives daily and weekly values at read time rather than
+creating one activity-log row per day. Row-level security restricts these inputs to their
+owner. New Home Energy values are entered through the Home Energy page instead of daily
+activities or generic recurring habits; previously stored activity and habit data is kept.
+
 The yearly goal is managed in Profile settings. Dashboard monthly progress uses one twelfth
-of that target and compares it with saved activity logs only; recurring forecasts are shown
-separately in Progress. Progress recommendations are computed from the latest recorded week's
+of that target and compares it with saved activity logs and distributed Home Energy estimates.
+Progress recommendations are computed from the latest recorded week's
 existing activity emissions and saved routine estimates; no recommendation rows are stored.
 Emission suggestions are limited to the largest activity in the highest-emitting category:
 car travel, beef, home energy, and shopping have specific rules. A selected focus category

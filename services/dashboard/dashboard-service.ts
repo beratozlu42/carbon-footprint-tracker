@@ -1,6 +1,11 @@
 import type { ActivityRow, CategoryMap, DashboardProps } from "@/components/dashboard/types";
 import { createClient } from "@/lib/supabase/server";
 import type { FocusCategory } from "@/lib/user-preferences";
+import {
+  getHomeEnergyForDate,
+  HOME_ENERGY_ENTRY_COLUMNS,
+  toHomeEnergyEntry,
+} from "@/lib/carbon/home-energy";
 
 export async function getDashboardData(): Promise<DashboardProps | null> {
   const supabase = await createClient();
@@ -26,21 +31,30 @@ export async function getDashboardData(): Promise<DashboardProps | null> {
     )
     : [];
   const today = new Date();
-  const yyyy = today.getFullYear();
-  const mm = String(today.getMonth() + 1).padStart(2, "0");
-  const lastDay = new Date(yyyy, today.getMonth() + 1, 0).getDate();
+  const yyyy = today.getUTCFullYear();
+  const mm = String(today.getUTCMonth() + 1).padStart(2, "0");
+  const lastDay = new Date(Date.UTC(yyyy, today.getUTCMonth() + 1, 0)).getUTCDate();
   const monthStart = `${yyyy}-${mm}-01`;
   const monthEnd = `${yyyy}-${mm}-${String(lastDay).padStart(2, "0")}`;
+  const todayString = today.toISOString().slice(0, 10);
 
-  const logsResponse = await supabase
-    .from("activity_logs")
-    .select("log_date, category, emissions_kg_co2e, label")
-    .eq("user_id", user.id)
-    .gte("log_date", monthStart)
-    .lte("log_date", monthEnd)
-    .order("log_date", { ascending: false })
-    .limit(100);
+  const [logsResponse, homeEnergyResponse] = await Promise.all([
+    supabase
+      .from("activity_logs")
+      .select("log_date, category, emissions_kg_co2e, label")
+      .eq("user_id", user.id)
+      .gte("log_date", monthStart)
+      .lte("log_date", monthEnd)
+      .order("log_date", { ascending: false })
+      .limit(100),
+    supabase
+      .from("home_energy_entries")
+      .select(HOME_ENERGY_ENTRY_COLUMNS)
+      .eq("user_id", user.id)
+      .lte("period_start", monthEnd),
+  ]);
   if (logsResponse.error) throw logsResponse.error;
+  if (homeEnergyResponse.error) throw homeEnergyResponse.error;
 
   const assessmentResponse = await supabase
     .from("footprint_assessments")
@@ -71,10 +85,26 @@ export async function getDashboardData(): Promise<DashboardProps | null> {
   const byCategory: CategoryMap = {};
   let monthTotal = 0;
   const logs = (logsResponse.data ?? []) as ActivityRow[];
+  const homeEnergyEntries = (homeEnergyResponse.data ?? []).map(toHomeEnergyEntry);
+  const homeEnergyByDate = new Map<string, number>();
+  const endDate = todayString < monthEnd ? todayString : monthEnd;
+  const date = new Date(`${monthStart}T00:00:00.000Z`);
+  while (date.toISOString().slice(0, 10) <= endDate) {
+    const dateString = date.toISOString().slice(0, 10);
+    const energyForDate = getHomeEnergyForDate(homeEnergyEntries, dateString);
+    if (energyForDate) homeEnergyByDate.set(dateString, energyForDate.emissionsKgCo2e);
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+
   for (const row of logs) {
+    if (row.category === "energy" && homeEnergyByDate.has(row.log_date)) continue;
     const emissions = Number(row.emissions_kg_co2e) || 0;
     monthTotal += emissions;
     byCategory[row.category] = (byCategory[row.category] ?? 0) + emissions;
+  }
+  for (const emissions of homeEnergyByDate.values()) {
+    monthTotal += emissions;
+    byCategory.energy = (byCategory.energy ?? 0) + emissions;
   }
 
   return {
@@ -87,7 +117,17 @@ export async function getDashboardData(): Promise<DashboardProps | null> {
     assessmentDate: assessment?.assessment_date ?? null,
     byCategory,
     assessmentByCategory,
-    recentLogs: logs.slice(0, 8),
+    recentLogs: [
+      ...logs.filter((log) => !(log.category === "energy" && homeEnergyByDate.has(log.log_date))),
+      ...(homeEnergyByDate.has(todayString)
+        ? [{
+            log_date: todayString,
+            category: "energy",
+            emissions_kg_co2e: homeEnergyByDate.get(todayString) ?? 0,
+            label: "Home Energy estimate",
+          }]
+        : []),
+    ].sort((first, second) => second.log_date.localeCompare(first.log_date)).slice(0, 8),
     wizardCompleted: Boolean(assessment),
     focusCategories,
   };

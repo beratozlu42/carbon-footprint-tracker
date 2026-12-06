@@ -28,6 +28,9 @@ export async function saveActivity(input: ActivityInput): Promise<{ error?: stri
   if (typeof input.category !== "string" || !isActivityCategory(input.category)) {
     return { error: "Choose a valid activity category." };
   }
+  if (input.category === "energy" && input.id === undefined) {
+    return { error: "Home Energy is tracked by week or month. Use the Home Energy page instead." };
+  }
   if (typeof input.emissionFactorId !== "number") {
     return { error: "Choose a valid activity type." };
   }

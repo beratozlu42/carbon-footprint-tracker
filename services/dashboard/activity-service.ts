@@ -1,5 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { habitOccursOnDate, type HabitFrequency } from "@/lib/carbon/habits";
+import {
+  getHomeEnergyForDate,
+  HOME_ENERGY_ENTRY_COLUMNS,
+  toHomeEnergyEntry,
+} from "@/lib/carbon/home-energy";
 
 const categories = ["transport", "energy", "food", "travel", "shopping"] as const;
 
@@ -21,7 +26,7 @@ export async function getActivityPageData(requestedDate?: string) {
   const today = new Date().toISOString().slice(0, 10);
   const date = requestedDate && isValidDate(requestedDate) ? requestedDate : today;
   const selectedDate = date > today ? today : date;
-  const [factorsResponse, activitiesResponse, habitsResponse] = await Promise.all([
+  const [factorsResponse, activitiesResponse, habitsResponse, homeEnergyResponse] = await Promise.all([
     supabase
       .from("emission_factors")
       .select("id, category, name, unit, factor_kg_co2e, description, source, geographical_scope, reference_year, calculation_boundary")
@@ -40,11 +45,19 @@ export async function getActivityPageData(requestedDate?: string) {
       .eq("user_id", user.id)
       .lte("effective_from", selectedDate)
       .or(`effective_to.is.null,effective_to.gte.${selectedDate}`),
+    supabase
+      .from("home_energy_entries")
+      .select(HOME_ENERGY_ENTRY_COLUMNS)
+      .eq("user_id", user.id)
+      .lte("period_start", selectedDate),
   ]);
   if (factorsResponse.error) throw factorsResponse.error;
   if (activitiesResponse.error) throw activitiesResponse.error;
   if (habitsResponse.error) throw habitsResponse.error;
+  if (homeEnergyResponse.error) throw homeEnergyResponse.error;
 
+  const homeEnergyEntries = (homeEnergyResponse.data ?? []).map(toHomeEnergyEntry);
+  const homeEnergyForDate = getHomeEnergyForDate(homeEnergyEntries, selectedDate);
   const savedAdjustments = new Map(
     (activitiesResponse.data ?? [])
       .filter((activity) => activity.habit_id)
@@ -73,11 +86,12 @@ export async function getActivityPageData(requestedDate?: string) {
       amount: Number(activity.amount),
       factor_kg_co2e: Number(activity.factor_kg_co2e),
       emissions_kg_co2e: Number(activity.emissions_kg_co2e),
-    })).filter((activity) => !activity.habit_id),
+    })).filter((activity) => !activity.habit_id && !(homeEnergyForDate && activity.category === "energy")),
     habits: (habitsResponse.data ?? [])
       .filter((habit) =>
         habitOccursOnDate(habit.frequency as HabitFrequency, habit.active_days, selectedDate),
       )
+      .filter((habit) => !(homeEnergyForDate && habit.category === "energy"))
       .map((habit) => {
         const adjustment = savedAdjustments.get(habit.id);
         return {
@@ -101,5 +115,13 @@ export async function getActivityPageData(requestedDate?: string) {
             : null,
         };
       }),
+    homeEnergy: homeEnergyForDate
+      ? {
+        emissionsKgCo2e: homeEnergyForDate.emissionsKgCo2e,
+        periodStart: homeEnergyForDate.entry.period_start,
+        periodEnd: homeEnergyForDate.entry.period_end,
+        householdMembers: homeEnergyForDate.entry.household_members,
+        }
+      : null,
   };
 }

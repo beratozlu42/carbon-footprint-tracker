@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { categoryLabel } from "@/components/dashboard/constants";
 import { archiveHabit, saveHabit, type HabitInput } from "@/services/dashboard/habit-actions";
 
@@ -70,7 +71,9 @@ export default function HabitManager({ habits, factors }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const categoryFactors = factors.filter((factor) => factor.category === category);
+  const categoryFactors = factors.filter((factor) => factor.category === category && factor.category !== "energy");
+  const availableCategories = [...new Set(factors.map((factor) => factor.category))]
+    .filter((item) => item !== "energy");
   const selectedFactor = factors.find((factor) => factor.id === Number(factorId));
   const requiresDays = frequency === "weekly" || frequency === "custom";
 
@@ -180,13 +183,22 @@ export default function HabitManager({ habits, factors }: Props) {
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => edit(habit)}
-                      className="rounded-md px-2 py-1 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
-                    >
-                      Edit
-                    </button>
+                    {habit.category === "energy" ? (
+                      <Link
+                        href="/dashboard/energy"
+                        className="rounded-md px-2 py-1 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+                      >
+                        Manage Home Energy
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => edit(habit)}
+                        className="rounded-md px-2 py-1 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+                      >
+                        Edit
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={pendingArchive === habit.id}
@@ -208,7 +220,7 @@ export default function HabitManager({ habits, factors }: Props) {
             <label className="block text-sm font-medium text-zinc-700">
               Category
               <select value={category} onChange={(event) => { setCategory(event.target.value); setFactorId(""); }} className={fieldClass}>
-                {[...new Set(factors.map((factor) => factor.category))].map((item) => (
+                {availableCategories.map((item) => (
                   <option key={item} value={item}>{categoryLabel[item] ?? item}</option>
                 ))}
               </select>

@@ -8,6 +8,11 @@ import {
   type RecommendationActivityMap,
 } from "@/lib/carbon/recommendations";
 import { getPreviousPeriodChangePct } from "@/lib/carbon/stats";
+import {
+  getHomeEnergyForDate,
+  HOME_ENERGY_ENTRY_COLUMNS,
+  toHomeEnergyEntry,
+} from "@/lib/carbon/home-energy";
 import { createClient } from "@/lib/supabase/server";
 
 export type StatsWeek = {
@@ -144,7 +149,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
   if (profileResponse.error) throw profileResponse.error;
   if (assessmentResponse.error) throw assessmentResponse.error;
 
-  const [logsResponse, assessmentItemsResponse, habitsResponse] = await Promise.all([
+  const [logsResponse, assessmentItemsResponse, habitsResponse, homeEnergyResponse] = await Promise.all([
     supabase
       .from("activity_logs")
       .select("log_date, category, emissions_kg_co2e, label, notes, habit_id")
@@ -164,10 +169,16 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
       .eq("user_id", user.id)
       .lte("effective_from", todayString)
       .or(`effective_to.is.null,effective_to.gte.${firstWeekDate}`),
+    supabase
+      .from("home_energy_entries")
+      .select(HOME_ENERGY_ENTRY_COLUMNS)
+      .eq("user_id", user.id)
+      .lte("period_start", todayString),
   ]);
   if (logsResponse.error) throw logsResponse.error;
   if (assessmentItemsResponse.error) throw assessmentItemsResponse.error;
   if (habitsResponse.error) throw habitsResponse.error;
+  if (homeEnergyResponse.error) throw homeEnergyResponse.error;
 
   const weeks = Array.from({ length: WEEK_COUNT }, (_, index) => {
     const start = new Date(firstWeek.getTime() + index * 7 * DAY_MS);
@@ -183,14 +194,26 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
       usedWeeklyLegacy: false,
     };
   });
-  const logs = (logsResponse.data ?? []) as StatsActivityRow[];
   const dailyManualTotals = new Map<string, number>();
   const dailyManualCategories = new Map<string, CategoryMap>();
   const dailyManualActivities = new Map<string, RecommendationActivityMap>();
   const weeklyLegacyTotals = new Map<string, WeeklyLegacyTotals>();
+  const homeEnergyTotals = new Map<string, number>();
   const routineAdjustmentLogs = new Map<string, StatsActivityRow>();
   const trackedDatesByWeek = new Map<string, Set<string>>();
   const explicitActivityDates = new Set<string>();
+  const logs = (logsResponse.data ?? []) as StatsActivityRow[];
+  const homeEnergyEntries = (homeEnergyResponse.data ?? []).map(toHomeEnergyEntry);
+  const dateCount = Math.floor((today.getTime() - firstWeek.getTime()) / DAY_MS) + 1;
+  const allDates = Array.from({ length: dateCount }, (_, index) => {
+    const date = new Date(firstWeek.getTime() + index * DAY_MS);
+    return dateString(date);
+  });
+  const homeEnergyByDate = new Map<string, number>();
+  for (const date of allDates) {
+    const energyForDate = getHomeEnergyForDate(homeEnergyEntries, date);
+    if (energyForDate) homeEnergyByDate.set(date, energyForDate.emissionsKgCo2e);
+  }
 
   for (const log of logs) {
     const amount = Number(log.emissions_kg_co2e) || 0;
@@ -200,6 +223,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
     trackedDatesByWeek.set(weekStart, trackedDates);
 
     if (log.notes?.startsWith("Weekly check-in:")) {
+      if (log.category === "energy" && homeEnergyByDate.has(log.log_date)) continue;
       const current = weeklyLegacyTotals.get(weekStart) ?? {
         total: 0,
         categories: {},
@@ -213,6 +237,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
     }
 
     explicitActivityDates.add(log.log_date);
+    if (log.category === "energy" && homeEnergyByDate.has(log.log_date)) continue;
     if (log.habit_id) {
       routineAdjustmentLogs.set(`${log.habit_id}:${log.log_date}`, log);
       continue;
@@ -227,16 +252,12 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
   const routineCategories = new Map<string, CategoryMap>();
   const routineActivities = new Map<string, RecommendationActivityMap>();
   let hasMissingRoutineFactors = false;
-  const dateCount = Math.floor((today.getTime() - firstWeek.getTime()) / DAY_MS) + 1;
-  const allDates = Array.from({ length: dateCount }, (_, index) => {
-    const date = new Date(firstWeek.getTime() + index * DAY_MS);
-    return dateString(date);
-  });
   for (const date of allDates) {
     for (const habit of habitsResponse.data ?? []) {
       if (
         habit.effective_from > date ||
         (habit.effective_to !== null && habit.effective_to < date) ||
+        (habit.category === "energy" && homeEnergyByDate.has(date)) ||
         !habitOccursOnDate(habit.frequency as HabitFrequency, habit.active_days, date)
       ) {
         continue;
@@ -258,6 +279,14 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
       const activityLabel = habit.factor_name ?? habit.label;
       addActivityByDate(routineActivities, date, habit.category, activityLabel, emissions);
     }
+
+    const homeEnergy = homeEnergyByDate.get(date);
+    if (homeEnergy !== undefined) {
+      homeEnergyTotals.set(date, homeEnergy);
+      routineTotals.set(date, (routineTotals.get(date) ?? 0) + homeEnergy);
+      addToCategoryMap(routineCategories, date, "energy", homeEnergy);
+      addActivityByDate(routineActivities, date, "energy", "Home Energy estimate", homeEnergy);
+    }
   }
 
   for (const week of weeks) {
@@ -269,6 +298,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
     const trackedDates = [...(trackedDatesByWeek.get(week.startDate) ?? [])].sort();
     const manualTotal = sumForDates(dailyManualTotals, weekDates);
     const routineTotal = sumForDates(routineTotals, weekDates);
+    const homeEnergyTotal = sumForDates(homeEnergyTotals, weekDates);
     const legacy = weeklyLegacyTotals.get(week.startDate);
     const hasDailyEntries = trackedDates.some((date) => explicitActivityDates.has(date));
 
@@ -281,7 +311,8 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
       week.totalKgCo2e = manualTotal + routineTotal;
     } else if (legacy) {
       week.manualKgCo2e = legacy.total;
-      week.totalKgCo2e = legacy.total;
+      week.routineKgCo2e = homeEnergyTotal;
+      week.totalKgCo2e = legacy.total + homeEnergyTotal;
       week.usedWeeklyLegacy = true;
     } else if (manualTotal > 0 || routineTotals.size > 0 && weekDates.some((date) => routineTotals.has(date))) {
       week.manualKgCo2e = manualTotal;
@@ -331,6 +362,12 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
       const legacy = weeklyLegacyTotals.get(latestLoggedWeek.startDate);
       Object.assign(latestWeekByCategory, legacy?.categories);
       addActivityTotals(latestWeekActivityEmissions, legacy?.activityEmissionsByCategory ?? {});
+      for (const date of latestDates) {
+        const emissions = homeEnergyByDate.get(date);
+        if (emissions === undefined) continue;
+        latestWeekByCategory.energy = (latestWeekByCategory.energy ?? 0) + emissions;
+        addActivityToMap(latestWeekActivityEmissions, "energy", "Home Energy estimate", emissions);
+      }
     }
   }
 

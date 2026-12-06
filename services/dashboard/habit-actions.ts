@@ -34,6 +34,9 @@ export async function saveHabit(input: HabitInput): Promise<{ error?: string }> 
   if (typeof input.category !== "string" || !categories.includes(input.category as ActivityCategory)) {
     return { error: "Choose a valid activity category." };
   }
+  if (input.category === "energy") {
+    return { error: "Home Energy is managed by period. Use the Home Energy page instead." };
+  }
   if (!Number.isSafeInteger(input.emissionFactorId) || input.emissionFactorId < 1) {
     return { error: "Choose an activity type." };
   }

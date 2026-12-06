@@ -71,6 +71,12 @@ type Props = {
   factors: Factor[];
   activities: Activity[];
   habits: Habit[];
+  homeEnergy: {
+    emissionsKgCo2e: number;
+    periodStart: string;
+    periodEnd: string;
+    householdMembers: number;
+  } | null;
 };
 
 type AiProposal = ResolvedActivityProposal & {
@@ -100,10 +106,12 @@ function dateLabel(value: string): string {
   }).format(new Date(`${value}T00:00:00.000Z`));
 }
 
-export default function ActivityTracker({ date, today, factors, activities, habits }: Props) {
+export default function ActivityTracker({ date, today, factors, activities, habits, homeEnergy }: Props) {
   const router = useRouter();
   const availableCategories = useMemo(
-    () => categoryOrder.filter((category) => factors.some((factor) => factor.category === category)),
+    () => categoryOrder.filter((category) =>
+      category !== "energy" && factors.some((factor) => factor.category === category),
+    ),
     [factors],
   );
   const [editing, setEditing] = useState<Activity | null>(null);
@@ -148,8 +156,12 @@ export default function ActivityTracker({ date, today, factors, activities, habi
     if (habit.adjustment) return sum + habit.adjustment.emissionsKgCo2e;
     return sum + (habit.factorKgCo2e === null ? 0 : habit.amount * habit.factorKgCo2e);
   }, 0);
-  const dailyTotal = manualTotal + routineTotal;
-  const aiProposalsReady = canConfirmReviewActivities(aiProposals, factors);
+  const dailyTotal = manualTotal + routineTotal + (homeEnergy?.emissionsKgCo2e ?? 0);
+  const aiIncludesHomeEnergy = aiProposals.some((proposal) => {
+    const factor = factors.find((item) => item.id === Number(proposal.selectedFactorId));
+    return factor?.category === "energy";
+  });
+  const aiProposalsReady = canConfirmReviewActivities(aiProposals, factors) && !aiIncludesHomeEnergy;
   const aiIncludesScheduledRoutine = aiProposals.some((proposal) => {
     const factor = factors.find((item) => item.id === Number(proposal.selectedFactorId));
     return factor && habits.some(
@@ -330,6 +342,10 @@ export default function ActivityTracker({ date, today, factors, activities, habi
           setAiError("Choose a supported activity type for every suggestion before confirming.");
           return;
         }
+        if (factor.category === "energy") {
+          setAiError("Home Energy is tracked by period. Remove this suggestion and use the Home Energy page instead.");
+          return;
+        }
 
         const quantityInFactorUnit = factor.unit === "kg"
           ? convertMassQuantity(Number(proposal.quantityInput), proposal.quantityInputUnit, factor.unit)
@@ -393,8 +409,14 @@ export default function ActivityTracker({ date, today, factors, activities, habi
           Your activities
         </h1>
         <p className="mt-3 text-base leading-7 text-zinc-600">
-          Record several activities for a day. Emissions are estimates based on the displayed activity factors, not direct measurements.
+          Record daily activities here. Home Energy is tracked separately by week or month, so you do not need to enter it every day.
         </p>
+        <Link
+          href="/dashboard/energy"
+          className="mt-4 inline-flex rounded-lg border border-emerald-700 px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50"
+        >
+          Update Home Energy
+        </Link>
       </header>
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm">
@@ -445,13 +467,29 @@ export default function ActivityTracker({ date, today, factors, activities, habi
               {hasMissingRoutineFactor ? "Partial · " : ""}{dailyTotal.toFixed(2)} kg CO₂e
             </p>
           </div>
-          {activities.length === 0 ? (
+          {activities.length === 0 && !homeEnergy ? (
             <div className="py-12 text-center">
               <p className="font-medium text-zinc-800">Nothing recorded for this day yet</p>
               <p className="mt-2 text-sm text-zinc-500">Add an activity to begin tracking. No sample activity data is shown.</p>
             </div>
           ) : (
             <ul className="divide-y divide-zinc-100">
+              {homeEnergy && (
+                <li className="flex flex-wrap items-center justify-between gap-3 py-4">
+                  <div className="min-w-0">
+                    <p className="font-medium text-zinc-900">Home Energy estimate</p>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      Home Energy · Distributed from {homeEnergy.periodStart}–{homeEnergy.periodEnd}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Shared among {homeEnergy.householdMembers} household {homeEnergy.householdMembers === 1 ? "member" : "members"} · recurring estimate
+                    </p>
+                  </div>
+                  <p className="font-semibold tabular-nums text-zinc-800">
+                    {homeEnergy.emissionsKgCo2e.toFixed(2)} kg CO₂e
+                  </p>
+                </li>
+              )}
               {activities.map((activity) => (
                 <li key={activity.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
                   <div className="min-w-0">
@@ -656,6 +694,11 @@ export default function ActivityTracker({ date, today, factors, activities, habi
 
                 {aiError && <p role="alert" className="text-sm text-red-700">{aiError}</p>}
                 {aiMessage && <p role="status" className="text-sm text-emerald-800">{aiMessage}</p>}
+                {aiIncludesHomeEnergy && (
+                  <p role="status" className="text-sm text-amber-800">
+                    Home Energy uses a weekly or monthly estimate. Remove that suggestion to save the other daily activities.
+                  </p>
+                )}
 
                 {aiProposals.length > 0 && (
                   <div className="space-y-4 border-t border-emerald-200 pt-4">
@@ -733,6 +776,9 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                                   className={inputClassName}
                                 >
                                   <option value="">Choose category</option>
+                                  {proposal.category === "energy" && (
+                                    <option value="energy" disabled>Home Energy (tracked by period)</option>
+                                  )}
                                   {availableCategories.map((category) => (
                                     <option key={category} value={category}>
                                       {categoryLabel[category] ?? category}
@@ -898,6 +944,9 @@ export default function ActivityTracker({ date, today, factors, activities, habi
                 className={inputClassName}
                 required
               >
+                {selectedCategory === "energy" && editing && (
+                  <option value="energy">Home Energy (previous daily entry)</option>
+                )}
                 {availableCategories.map((category) => (
                   <option key={category} value={category}>{categoryLabel[category] ?? category}</option>
                 ))}
