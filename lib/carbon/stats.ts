@@ -4,6 +4,25 @@ export type ComparableWeek = {
   usedWeeklyLegacy: boolean;
 };
 
+export type CategoryTrendPoint = {
+  index: number;
+  value: number;
+};
+
+export function splitCategoryTrendSegments(
+  values: readonly (number | null)[],
+): CategoryTrendPoint[][] {
+  const segments: CategoryTrendPoint[][] = [];
+  for (const [index, value] of values.entries()) {
+    if (value === null) continue;
+
+    const segment = segments[segments.length - 1];
+    if (!segment || index !== segment[segment.length - 1].index + 1) segments.push([]);
+    segments[segments.length - 1].push({ index, value });
+  }
+  return segments;
+}
+
 export function getPreviousPeriodChangePct(weeks: ComparableWeek[]): number | null {
   const comparableWeeks = weeks.filter((week) => week.totalKgCo2e !== null);
   const latest = comparableWeeks.at(-1);

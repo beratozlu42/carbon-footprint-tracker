@@ -1,6 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getPreviousPeriodChangePct } from "../lib/carbon/stats.ts";
+import {
+  getPreviousPeriodChangePct,
+  splitCategoryTrendSegments,
+} from "../lib/carbon/stats.ts";
+
+test("category trend segments preserve recorded zeroes and split around missing data", () => {
+  assert.deepEqual(
+    splitCategoryTrendSegments([4, null, 0, 2, null, 3]),
+    [
+      [{ index: 0, value: 4 }],
+      [{ index: 2, value: 0 }, { index: 3, value: 2 }],
+      [{ index: 5, value: 3 }],
+    ],
+  );
+});
 
 test("compares adjacent weeks only when both have complete daily coverage", () => {
   assert.equal(

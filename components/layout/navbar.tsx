@@ -12,7 +12,7 @@ type Props = {
 
 export default function Navbar({ user }: Props) {
   return (
-    <header className="border-b border-zinc-200 bg-white/80 backdrop-blur sticky top-0 z-40">
+    <header className="border-b border-zinc-200 bg-white sticky top-0 z-40">
       <div className="mx-auto max-w-6xl px-6 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2">
           <img src={logo.src} className="h-24 w-24" alt="Carbon Footprint Tracker" />

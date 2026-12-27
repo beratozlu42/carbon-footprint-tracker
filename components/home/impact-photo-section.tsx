@@ -2,27 +2,27 @@ import Image from "next/image";
 
 const stories = [
   {
-    image: "/jumb1.jpg",
+    image: "home/jumb1.jpg",
     alt: "Aerial view of a dry creek winding through a wooded landscape",
     label: "Measure",
   },
   {
-    image: "/jumb2.jpg",
+    image: "home/jumb2.jpg",
     alt: "A tractor working through rows of crops",
     label: "Track",
   },
   {
-    image: "/jumb3.jpg",
+    image: "home/jumb3.jpg",
     alt: "Aerial view of a green and golden crop field",
     label: "Reduce",
   },
   {
-    image: "/jumb4.jpg",
+    image: "home/jumb4.jpg",
     alt: "A road crossing a dry, open landscape",
     label: "Save",
   },
   {
-    image: "/jumb5.jpg",
+    image: "home/jumb5.jpg",
     alt: "Busy roads and traffic seen from above",
     label: "Repeat",
   },

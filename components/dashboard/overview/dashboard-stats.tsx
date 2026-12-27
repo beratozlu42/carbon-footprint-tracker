@@ -34,6 +34,22 @@ export default function DashboardStats({
       ? Math.round((monthTotalKgCo2e / monthlyGoalKgCo2e) * 100)
       : null;
   const progressWidth = Math.min(100, Math.max(0, goalPercentage ?? 0));
+  const differencePercentage =
+    monthlyGoalKgCo2e !== null
+      ? Math.round(
+          (Math.abs(monthTotalKgCo2e - monthlyGoalKgCo2e) /
+            monthlyGoalKgCo2e) *
+            100,
+        )
+      : null;
+  const goalStatus =
+    goalPercentage === null
+      ? null
+      : monthTotalKgCo2e < monthlyGoalKgCo2e!
+        ? `${differencePercentage}% less than target`
+        : monthTotalKgCo2e === monthlyGoalKgCo2e
+          ? "At target"
+          : `${differencePercentage}% over target`;
 
   return (
     <section
@@ -99,7 +115,7 @@ export default function DashboardStats({
               <div className="mb-2 flex items-center justify-between gap-2 text-xs">
                 <span className="font-medium text-zinc-600">Monthly emissions</span>
                 <span className="font-semibold tabular-nums text-zinc-800">
-                  {goalPercentage}% of target
+                  {goalStatus}
                 </span>
               </div>
               <div
@@ -112,7 +128,7 @@ export default function DashboardStats({
               >
                 <div
                   className={`h-full rounded-full transition-[width] ${
-                    goalPercentage > 100 ? "bg-amber-500" : "bg-emerald-600"
+                    goalPercentage >= 100 ? "bg-amber-500" : "bg-emerald-600"
                   }`}
                   style={{ width: `${progressWidth}%` }}
                 />

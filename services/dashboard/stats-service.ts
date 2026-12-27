@@ -27,9 +27,16 @@ export type StatsWeek = {
   usedWeeklyLegacy: boolean;
 };
 
+export type StatsCategoryTrendWeek = {
+  startDate: string;
+  label: string;
+  categories: CategoryMap;
+};
+
 export type StatsPageData = {
   displayName: string;
   weeks: StatsWeek[];
+  categoryTrendWeeks: StatsCategoryTrendWeek[];
   totalKgCo2e: number;
   manualTotalKgCo2e: number;
   routineTotalKgCo2e: number;
@@ -115,6 +122,12 @@ function addActivityTotals(
 
 function sumForDates(values: Map<string, number>, dates: string[]): number {
   return dates.reduce((sum, date) => sum + (values.get(date) ?? 0), 0);
+}
+
+function addCategoryTotals(target: CategoryMap, source: CategoryMap): void {
+  for (const [category, amount] of Object.entries(source)) {
+    target[category] = (target[category] ?? 0) + amount;
+  }
 }
 
 export async function getStatsPageData(): Promise<StatsPageData | null> {
@@ -321,6 +334,35 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
     }
   }
 
+  const categoryTrendWeeks = weeks.map((week) => {
+    const weekDates = Array.from({ length: 7 }, (_, day) => {
+      const date = new Date(`${week.startDate}T00:00:00.000Z`);
+      date.setUTCDate(date.getUTCDate() + day);
+      return dateString(date);
+    }).filter((date) => date <= todayString);
+    const trackedDates = trackedDatesByWeek.get(week.startDate) ?? new Set<string>();
+    const hasDailyEntries = [...trackedDates].some((date) => explicitActivityDates.has(date));
+    const legacy = weeklyLegacyTotals.get(week.startDate);
+    const categories: CategoryMap = {};
+
+    if (hasDailyEntries || (!legacy && week.totalKgCo2e !== null)) {
+      for (const date of weekDates) {
+        addCategoryTotals(categories, dailyManualCategories.get(date) ?? {});
+        addCategoryTotals(categories, routineCategories.get(date) ?? {});
+      }
+    } else if (legacy) {
+      addCategoryTotals(categories, legacy.categories);
+      for (const date of weekDates) {
+        const homeEnergy = homeEnergyByDate.get(date);
+        if (homeEnergy !== undefined) {
+          categories.energy = (categories.energy ?? 0) + homeEnergy;
+        }
+      }
+    }
+
+    return { startDate: week.startDate, label: week.label, categories };
+  });
+
   const baselineByCategory: CategoryMap = {};
   for (const item of assessmentItemsResponse.data ?? []) {
     baselineByCategory[item.category] =
@@ -405,6 +447,7 @@ export async function getStatsPageData(): Promise<StatsPageData | null> {
   return {
     displayName: profileResponse.data?.display_name ?? user.email?.split("@")[0] ?? "there",
     weeks,
+    categoryTrendWeeks,
     totalKgCo2e: Number(totalKgCo2e.toFixed(2)),
     manualTotalKgCo2e: Number(manualTotalKgCo2e.toFixed(2)),
     routineTotalKgCo2e: Number(routineTotalKgCo2e.toFixed(2)),
