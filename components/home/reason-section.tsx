@@ -90,47 +90,57 @@ export default function ReasonSection() {
   }
 
   return (
-    <section id="features" className="mx-auto max-w-6xl px-6 py-20">
-      <div className="mb-10 max-w-3xl">
+    <section id="features" className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+      <div className="mb-8 max-w-3xl sm:mb-10">
         <p className="text-sm font-semibold uppercase tracking-widest text-emerald-600">
           A little perspective goes a long way
         </p>
         <h2 className="mt-3 text-3xl font-bold tracking-tight text-zinc-900 md:text-4xl">
           So, why get to know your footprint?
         </h2>
-        <p className="mt-4 text-lg leading-relaxed text-zinc-600">
+        <p className="mt-4 text-base leading-relaxed text-zinc-600 sm:text-lg">
           It’s not about being perfect or changing everything overnight. It’s about
           seeing where your impact comes from and finding a few changes that feel doable.
         </p>
       </div>
 
-      <div className="flex items-center gap-3 md:gap-5">
-        <button
-          type="button"
-          aria-label="Show previous card"
-          onClick={() => scrollCarousel(-1)}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-sm transition hover:border-emerald-600 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-        >
-          <ChevronLeft aria-hidden="true" size={22} />
-        </button>
+      <div>
+        <div className="mb-2 flex justify-end gap-2 sm:mb-0 sm:gap-3">
+          <button
+            type="button"
+            aria-label="Show previous card"
+            onClick={() => scrollCarousel(-1)}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-sm transition hover:border-emerald-600 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 sm:size-11"
+          >
+            <ChevronLeft aria-hidden="true" size={22} />
+          </button>
 
+          <button
+            type="button"
+            aria-label="Show next card"
+            onClick={() => scrollCarousel(1)}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-sm transition hover:border-emerald-600 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 sm:size-11"
+          >
+            <ChevronRight aria-hidden="true" size={22} />
+          </button>
+        </div>
         <div
           ref={carouselRef}
           aria-label="Why knowing your footprint matters"
           aria-roledescription="carousel"
-          className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="min-w-0 overflow-x-auto overscroll-x-contain snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           onScroll={handleCarouselScroll}
           role="region"
           tabIndex={0}
         >
-          <div className="flex gap-6 pr-6 py-10">
+          <div className="flex gap-4 py-5 pr-4 sm:gap-6 sm:py-10 sm:pr-6">
             {[0, 1, 2].flatMap((set) =>
               FEATURES.map((feature, index) => (
                 <div
                   key={`${set}-${feature.title}`}
                   data-feature-set={index === 0 ? set : undefined}
                   aria-hidden={set !== 1}
-                  className="w-[88%] shrink-0 snap-start md:w-[78%]"
+                  className="w-[92%] shrink-0 snap-start md:w-[78%]"
                 >
                   <FeatureCard
                     title={feature.title}
@@ -142,15 +152,6 @@ export default function ReasonSection() {
             )}
           </div>
         </div>
-
-        <button
-          type="button"
-          aria-label="Show next card"
-          onClick={() => scrollCarousel(1)}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full border border-zinc-200 bg-white text-zinc-800 shadow-sm transition hover:border-emerald-600 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
-        >
-          <ChevronRight aria-hidden="true" size={22} />
-        </button>
       </div>
     </section>
   );

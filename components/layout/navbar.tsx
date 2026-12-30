@@ -13,21 +13,21 @@ type Props = {
 export default function Navbar({ user }: Props) {
   return (
     <header className="border-b border-zinc-200 bg-white sticky top-0 z-40">
-      <div className="mx-auto max-w-6xl px-6 flex items-center justify-between">
+      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2">
-          <img src={logo.src} className="h-24 w-24" alt="Carbon Footprint Tracker" />
+          <img src={logo.src} className="h-16 w-16 sm:h-24 sm:w-24" alt="Carbon Footprint Tracker" />
         </Link>
-        <nav className="flex items-center gap-2">
+        <nav className="flex items-center gap-1 sm:gap-2">
           <Link
             href="/calculator"
-            className="text-sm px-3 py-1.5 rounded-lg text-zinc-700 hover:bg-zinc-100 transition"
+            className="rounded-lg px-2 py-1.5 text-xs text-zinc-700 transition hover:bg-zinc-100 sm:px-3 sm:text-sm"
           >
             Calculator
           </Link>
           {user ? (
             <Link
               href="/dashboard"
-              className="text-sm px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition"
+              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-emerald-700 sm:px-4 sm:text-sm"
             >
               Dashboard
             </Link>
@@ -35,13 +35,13 @@ export default function Navbar({ user }: Props) {
             <>
               <Link
                 href="/login"
-                className="text-sm px-3 py-1.5 rounded-lg text-zinc-700 hover:bg-zinc-100 transition"
+                className="rounded-lg px-2 py-1.5 text-xs text-zinc-700 transition hover:bg-zinc-100 sm:px-3 sm:text-sm"
               >
                 Sign in
               </Link>
               <Link
                 href="/login"
-                className="text-sm px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-sm transition"
+                className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-emerald-700 sm:px-4 sm:text-sm"
               >
                 Get started
               </Link>

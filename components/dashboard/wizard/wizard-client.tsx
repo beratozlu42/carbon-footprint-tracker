@@ -189,23 +189,25 @@ export default function WizardClient({
       </div>
 
       <div className="mt-10 grid gap-8 lg:grid-cols-[0.7fr_1.3fr]">
-        <aside className="self-start rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <h2 className="text-sm font-semibold text-zinc-900">Wizard steps</h2>
-          <ol className="mt-4 space-y-3">
-            {WIZARD_STEPS.slice(stepListStartIndex).map((step, shownIndex) => {
-              const index = shownIndex + stepListStartIndex;
-              return (
-              <li key={step.id} className={`flex items-center gap-3 text-sm ${index === currentStepIndex ? "font-semibold text-emerald-700" : "text-zinc-500"}`}>
-                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${index <= currentStepIndex ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-600"}`}>
-                  {shownIndex + 1}
-                </span>
-                <span>{step.title}</span>
-              </li>
-              );
-            })}
-          </ol>
+        <aside className="self-start rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-6">
+          <div className="hidden sm:block">
+            <h2 className="text-sm font-semibold text-zinc-900">Wizard steps</h2>
+            <ol className="mt-4 space-y-3">
+              {WIZARD_STEPS.slice(stepListStartIndex).map((step, shownIndex) => {
+                const index = shownIndex + stepListStartIndex;
+                return (
+                  <li key={step.id} className={`flex items-center gap-3 text-sm ${index === currentStepIndex ? "font-semibold text-emerald-700" : "text-zinc-500"}`}>
+                    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold ${index <= currentStepIndex ? "bg-emerald-100 text-emerald-700" : "bg-zinc-100 text-zinc-600"}`}>
+                      {shownIndex + 1}
+                    </span>
+                    <span>{step.title}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
 
-          <div className="mt-6 flex gap-3 border-t border-zinc-200 pt-6">
+          <div className="flex gap-3 sm:mt-6 sm:border-t sm:border-zinc-200 sm:pt-6">
             <button type="button" onClick={() => setCurrentStepIndex((index) => Math.max(stepListStartIndex, index - 1))} disabled={currentStepIndex === stepListStartIndex || (assessmentSaved && currentStep.id === "result")} className="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm font-medium text-zinc-700 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
             <button type="button" onClick={handleNext} disabled={!categoryReady || isSaving || (isUnavailable && isWizardCategory(currentStep.id))} className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">
               {isSaving ? "Saving…" : currentStep.id === "recommendations" ? "Finish setup" : currentStep.id === "result" ? "Continue" : "Next"}
@@ -224,7 +226,6 @@ export default function WizardClient({
             onPreferencesChange={setPreferenceAnswers}
           />
         )}
-
       </div>
     </div>
   );

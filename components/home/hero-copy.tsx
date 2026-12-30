@@ -27,28 +27,28 @@ export default function HeroCopy({ user }: Props) {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-[calc(90svh-4rem)] bg-[#f4f9f9] flex-col items-center px-6 pt-16 text-center sm:pt-[10rem]">
+    <div className="mx-auto flex min-h-[calc(90svh-4rem)] flex-col mb-10 items-center bg-[#f4f9f9] px-4 pt-16 text-center sm:px-6 sm:pt-28">
       <div className="max-w-6xl">
-        <h1 className="mx-auto text-4xl font-extrabold leading-[1.08] tracking-tight text-black sm:text-5xl md:text-[5.25rem]">
-          <span key={headingVerb.text} className={`inline-block animation-fade-in px-6 text-white rounded-full ${headingVerb.color}`}>
+        <h1 className="mx-auto text-5xl font-extrabold leading-tight tracking-tight text-black md:text-[5.25rem]">
+          <span key={headingVerb.text} className={`inline-block rounded-full px-3 text-white sm:px-6 ${headingVerb.color} animation-fade-in`}>
             {headingVerb.text}
           </span>{" "}
           your personal <span className="underline text-emerald-600">carbon footprint</span>.
         </h1>
-        <p className="mx-auto mt-10 max-w-2xl text-sm leading-[1.25] text-black sm:text-lg">
+        <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-black sm:mt-10 sm:text-lg">
           Log your commute, meals, energy use, and travel. Get realistic CO₂e estimates,
           visualise your trends, and receive personalised reduction tips you can actually follow.
         </p>
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-4">
+        <div className="mt-7 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
           <Link
             href={user ? "/dashboard" : "/login"}
-            className="rounded-[0.65rem] bg-emerald-600 px-6 py-3 text-md font-bold text-white transition hover:bg-emerald-700"
+            className="rounded-[0.65rem] bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 sm:px-6 sm:text-base"
           >
             {user ? "Continue to dashboard" : "Create a free account"}
           </Link>
           <Link
             href="/calculator"
-            className="rounded-[0.65rem] border border-zinc-700 bg-white px-6 py-3 text-md font-bold text-black transition hover:bg-zinc-50"
+            className="rounded-[0.65rem] border border-zinc-700 bg-white px-5 py-3 text-sm font-bold text-black transition hover:bg-zinc-50 sm:px-6 sm:text-base"
           >
             Try the calculator
           </Link>
